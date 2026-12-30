@@ -1,7 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /app
-ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
-COPY vira/ vira/
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/app/apps/api/src
 COPY apps/api/src/ apps/api/src/
 COPY data/educational/ data/educational/
 RUN mkdir -p data/local && chown -R 10001:10001 data/local

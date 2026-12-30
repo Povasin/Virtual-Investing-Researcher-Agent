@@ -38,3 +38,6 @@ playwright-report/
 !.env.example
 debug.log
 .vira-local/
+
+.unlazy/
+seo-data/

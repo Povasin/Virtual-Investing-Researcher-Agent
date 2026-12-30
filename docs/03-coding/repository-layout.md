@@ -19,6 +19,6 @@
 | `tests/smoke` | Проверка HTTP-раздачи веб-приложения и файлов |
 | `scripts` | Генерация прогнозных архивов и отчётов |
 
-После `npm ci` и `npm run build` команда `python -m vira --port 8000` из корня сохранена через небольшой совместимый пакет `vira`, который направляет импорты в `apps/api/src/vira`. Вторая копия Python-ядра отсутствует.
+После `npm ci` и `npm run build` задайте `PYTHONPATH=apps/api/src` (в PowerShell: `$env:PYTHONPATH = "apps/api/src"`) и выполните `python -m vira --port 8000` из корня. Единственный Python-пакет находится в `apps/api/src/vira`; локальный скрипт запуска, Docker и CI задают путь автоматически.
 
 Старая корневая версия фронтенда удалена. Её уникальные учебные архивы сохранены в JSON, а предыдущий исходный код остаётся в истории Git. Рабочий интерфейс мигрирован на React + TypeScript + Vite, существующий CSS и учебные расчёты сохранены. GitHub Pages публикует `apps/web/dist`. Docker Compose запускает отдельные web/api-контейнеры, GitHub Actions выполняет проверки и публикует контейнеры в GHCR.

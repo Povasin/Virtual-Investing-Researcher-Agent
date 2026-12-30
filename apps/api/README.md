@@ -25,6 +25,9 @@
 npm ci
 npm run build
 
+# Linux/macOS: export PYTHONPATH=apps/api/src
+# PowerShell: $env:PYTHONPATH = "apps/api/src"
+
 # Веб-демо на http://127.0.0.1:8000 (режим бизнес-правил по умолчанию)
 py -m vira
 

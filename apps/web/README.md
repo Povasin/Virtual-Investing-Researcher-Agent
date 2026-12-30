@@ -15,6 +15,8 @@
 ```bash
 npm ci
 npm run build
+# Linux/macOS: export PYTHONPATH=apps/api/src
+# PowerShell: $env:PYTHONPATH = "apps/api/src"
 python -m vira --port 8000
 ```
 

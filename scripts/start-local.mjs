@@ -71,7 +71,7 @@ async function supervise(cfg) {
   const owner = { token: randomUUID(), pid: process.pid, ...cfg, startedAt: new Date().toISOString() };
   writeFileSync(ownerFile, JSON.stringify(owner), { flag: 'wx' });
   const services = [
-    { name: 'API', command: cfg.python, args: ['-u', '-m', 'vira', '--host', host, '--port', String(cfg.apiPort)], cwd: root, port: cfg.apiPort },
+    { name: 'API', command: cfg.python, args: ['-u', '-m', 'vira', '--host', host, '--port', String(cfg.apiPort)], cwd: root, port: cfg.apiPort, env: { ...process.env, PYTHONPATH: resolve(root, 'apps/api/src') } },
     { name: 'Web', command: process.execPath, args: [vite, '--host', host, '--port', String(cfg.webPort), '--strictPort'], cwd: resolve(root, 'apps/web'), port: cfg.webPort, env: { ...process.env, API_PROXY_TARGET: `http://${host}:${cfg.apiPort}` } },
   ].map(service => ({ ...service, child: null, timer: null, failures: 0, restarts: 0, state: 'starting' }));
   let stopping = false;

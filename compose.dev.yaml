@@ -9,7 +9,6 @@ services:
       - "127.0.0.1:${VIRA_API_PORT:-8000}:8000"
     volumes:
       - ./apps/api/src:/app/apps/api/src:ro
-      - ./vira:/app/vira:ro
       - ./data/educational:/app/data/educational:ro
       - vira-local-data:/app/data/local
     restart: unless-stopped
