@@ -34,11 +34,11 @@ test('laboratory switches demonstration scenarios without attributing them to cu
   await expect(hypothesis).toHaveValue('');
   await expect(hypothesis).toHaveAttribute('placeholder',/Опишите идею обычными словами/);
   await expect(page.locator('.lab-page-heading p')).toHaveCount(0);
-  expect(await hypothesis.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(190);
+  expect(await hypothesis.evaluate(el=>el.offsetHeight)).toBeGreaterThanOrEqual(190);
   await expect(hypothesis).toHaveCSS('resize','none');
-  const fieldHeight=await hypothesis.evaluate(el=>el.getBoundingClientRect().height);
+  const fieldHeight=await hypothesis.evaluate(el=>el.offsetHeight);
   await hypothesis.fill('Длинная гипотеза. '.repeat(100));
-  expect(await hypothesis.evaluate(el=>el.getBoundingClientRect().height)).toBeCloseTo(fieldHeight,1);
+  expect(await hypothesis.evaluate(el=>el.offsetHeight)).toBe(fieldHeight);
   expect(await hypothesis.evaluate(el=>el.scrollHeight>el.clientHeight)).toBe(true);
   const labelGap=await page.locator('.lab-hypothesis-label').evaluate(el=>el.getBoundingClientRect().top-document.querySelector('.lab-page-heading')!.getBoundingClientRect().bottom);
   expect(labelGap).toBeLessThanOrEqual(10);
