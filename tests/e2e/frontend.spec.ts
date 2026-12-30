@@ -1,0 +1,107 @@
+import {test,expect} from '@playwright/test';
+import {labPresets} from '../../apps/web/src/researchData';
+test.beforeEach(async({page})=>{await page.route('https://fonts.googleapis.com/**',r=>r.abort());await page.route('https://fonts.gstatic.com/**',r=>r.abort());});
+test('authentication layout and social provider feedback',async({page})=>{
+ await page.goto('/portfolio/');
+ await expect(page.locator('#login-form').getByText('E-mail',{exact:true})).toBeVisible();
+ const panel=await page.locator('.auth-panel').boundingBox(),showcase=await page.locator('.auth-showcase').boundingBox(),brand=await page.locator('.auth-brand').boundingBox(),demo=await page.locator('#demo-login-btn').boundingBox();
+ expect(panel&&showcase&&brand&&demo).toBeTruthy();
+ expect(panel!.x+panel!.width).toBeLessThanOrEqual(showcase!.x+1);
+ const form=await page.locator('#login-form').boundingBox();
+ expect(form).toBeTruthy();
+ expect(Math.abs(brand!.x-form!.x)).toBeLessThan(2);
+ const card=await page.locator('.auth-card').boundingBox();
+ expect(card).toBeTruthy();
+ expect(Math.abs(card!.y-brand!.y-brand!.height-(panel!.y+panel!.height-card!.y-card!.height))).toBeLessThan(2);
+ const heading=await page.locator('#auth-title').boundingBox();
+ expect(heading).toBeTruthy();
+ expect(Math.abs(heading!.x-form!.x)).toBeLessThan(2);
+ await expect(page.locator('.auth-tabs')).toHaveCount(0);
+ expect(brand!.y-panel!.y).toBeLessThan(80);
+ expect(panel!.y+panel!.height-demo!.y-demo!.height).toBeLessThan(80);
+ await page.getByRole('button',{name:'Войти через VK'}).click();
+ await expect(page.getByRole('alert')).toContainText('VK пока не подключён');
+ await page.getByRole('button',{name:'Не помню пароль'}).click();
+ await expect(page.getByRole('status')).toContainText('Восстановление пароля пока не подключено');
+ await page.locator('#tab-register').click();
+ await expect(page.locator('#register-form').getByText('E-mail',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Войти через Яндекс'})).toBeVisible();
+ await expect(page.locator('#demo-login-btn')).toBeHidden();
+ await page.setViewportSize({width:375,height:812});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ await page.locator('#tab-login').click();
+ await page.locator('#demo-login-btn').click();
+ await expect(page.locator('.portfolio-columns')).toBeVisible();
+});
+test('portfolio, asset, compare, report and source interactions',async({page})=>{
+ const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+ await page.goto('/portfolio/');await page.locator('#demo-login-btn').click();
+ await expect(page.locator('.portfolio-columns')).toBeVisible();
+ await expect(page.locator('main')).toContainText('СеверТех');
+ await expect(page.locator('main')).toContainText(/100\s000 ₽/);
+ await page.locator('#horizon-overview [data-horizon="7"]').click();
+ await expect(page.locator('#horizon-overview [data-horizon="7"]')).toHaveAttribute('aria-pressed','true');
+ await expect(page).toHaveURL(/\/portfolio\/\?days=7$/);
+ await page.reload();await expect(page.locator('#horizon-overview [data-horizon="7"]')).toHaveAttribute('aria-pressed','true');
+ await page.locator('#horizon-overview [data-horizon="21"]').click();
+ await page.locator('a.asset-row[href="/instruments/svtx/"]').click();
+ await page.locator('[data-tab="scenarios"]').click();
+ await expect(page.locator('.assumptions')).toBeVisible();
+ await expect(page).toHaveURL(/\/instruments\/svtx\/\?tab=scenarios$/);
+ await page.goBack();await expect(page.locator('[data-tab="history"]')).toHaveAttribute('aria-pressed','true');
+ await page.goForward();await expect(page.locator('.assumptions')).toBeVisible();
+ await page.locator('[data-news-filter="indirect"]').click();
+ await expect(page.locator('[data-news-filter="indirect"]')).toHaveAttribute('aria-pressed','true');
+ await page.locator('[data-source]').first().click();await expect(page.locator('#source-dialog')).toBeVisible();
+ await page.keyboard.press('Escape');await expect(page.locator('#source-dialog')).not.toBeVisible();
+ await page.goto('/compare/');
+ await expect(page.locator('.compare-grid')).toBeVisible();
+ await expect(page.locator('main')).toContainText('Докупить СеверТех');
+ await page.goto('/reports/add/');
+ await expect(page.locator('.report-page')).toBeVisible();
+ await page.locator('summary').filter({hasText:'Рассуждение'}).click();await page.locator('[data-vertex="news"]').click();await expect(page.locator('#reason-info-news')).toBeVisible();
+ await page.locator('[data-report-decision="confirm"]').click();await expect(page.locator('[data-report-decision="confirm"]')).toHaveAttribute('aria-pressed','true');
+ await page.goto('/instruments/energy-02/');await page.locator('[data-tab="book"]').click();await expect(page.locator('main')).toContainText('недоступен');
+ expect(errors).toEqual([]);
+});
+test('assistant, laboratory, feed, sign-in and mobile',async({page})=>{
+ const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+ await page.goto('/assistant/');await page.locator('#demo-login-btn').click();
+ await expect(page.locator('.assistant-coming-soon h1')).toContainText('в разработке');
+ await expect(page.locator('.assistant-coming-soon-art')).toBeVisible();
+ await expect(page.locator('#assistant-query-input')).toHaveCount(0);
+ await page.locator('[data-nav="lab"]').click();await page.locator('#lab-hypothesis-input').fill(labPresets.div.hypothesis);await page.locator('#lab-form button[type=submit]').click();
+ await expect(page.locator('main')).toContainText('14,8%');
+ await page.locator('[data-nav="feed"]').click();await page.locator('#feed-rule-input').fill('Тестовое правило');await page.locator('#feed-rule-form button[type=submit]').click();
+ await expect(page.locator('main')).toContainText('Тестовое правило');await page.locator('[data-remove-rule="0"]').click();
+ await expect(page.locator('main')).not.toContainText('Тестовое правило');
+ await page.locator('#logout-btn').click();await expect(page.locator('#auth-gate')).toBeVisible();
+ await page.locator('#demo-login-btn').click();await page.setViewportSize({width:375,height:812});await page.locator('[data-nav="portfolio"]').click();
+ await expect(page.locator('.portfolio-columns')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ expect(errors).toEqual([]);
+});
+
+
+
+test('legacy URL is replaced by canonical path',async({page})=>{
+ await page.goto('/#asset/A/scenarios');
+ await expect(page).toHaveURL(/\/instruments\/svtx\/\?tab=scenarios$/);
+ await page.locator('#demo-login-btn').click();
+ await expect(page.locator('.assumptions')).toBeVisible();
+});
+
+test('news detail returns to the originating section',async({page})=>{
+ await page.goto('/feed/');await page.locator('#demo-login-btn').click();
+ await page.locator('.feed-card').first().click();
+ await expect(page).toHaveURL(/\/news\/debt\/$/);
+ const back=page.locator('.workspace-portfolio-back');
+ await expect(back).toHaveAttribute('href','/feed/');
+ await expect(page.locator('[data-nav="feed"]')).toHaveAttribute('aria-current','page');
+ await page.reload();await back.click();await expect(page).toHaveURL(/\/feed\/$/);
+ await page.locator('[data-nav="portfolio"]').click();
+ await page.locator('.portfolio-alert').first().locator('a').first().click();
+ await expect(page).toHaveURL(/\/news\/debt\/$/);
+ await expect(back).toHaveAttribute('href','/portfolio/');
+ await back.click();await expect(page).toHaveURL(/\/portfolio\/$/);
+});

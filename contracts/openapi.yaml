@@ -1,0 +1,139 @@
+openapi: 3.1.0
+info:
+  title: VIRA educational API
+  version: 1.0.0
+  description: Existing REST endpoints for snapshots, scenarios, news and MCP.
+servers:
+  - url: http://127.0.0.1:8000
+paths:
+  /api/health:
+    get:
+      summary: Server health and engine mode
+      responses:
+        '200': { $ref: '#/components/responses/JsonObject' }
+  /api/portfolios:
+    get:
+      summary: List educational portfolios
+      responses:
+        '200': { $ref: '#/components/responses/JsonObject' }
+  /api/portfolios/{portfolio_id}/overview:
+    parameters:
+      - $ref: '#/components/parameters/PortfolioId'
+    get:
+      summary: Scenario forecast and overview
+      responses:
+        '200': { $ref: '#/components/responses/JsonObject' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/portfolios/{portfolio_id}/assets/{asset_key}:
+    parameters:
+      - $ref: '#/components/parameters/PortfolioId'
+      - name: asset_key
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      summary: Asset card and explanation
+      responses:
+        '200': { $ref: '#/components/responses/JsonObject' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/portfolios/{portfolio_id}/compare:
+    parameters:
+      - $ref: '#/components/parameters/PortfolioId'
+    get:
+      summary: Compare portfolio actions
+      parameters:
+        - { name: target, in: query, schema: { type: string } }
+        - { name: replacement, in: query, schema: { type: string } }
+        - { name: commission_rate_bps, in: query, schema: { type: number } }
+      responses:
+        '200': { $ref: '#/components/responses/JsonObject' }
+        '400': { $ref: '#/components/responses/Error' }
+        '404': { $ref: '#/components/responses/Error' }
+  /api/simulate:
+    post:
+      summary: Simulate an educational trade without execution
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [portfolio_id, action, target_key]
+              properties:
+                portfolio_id: { type: string }
+                action: { type: string, enum: [partial_sell, replace, buy] }
+                target_key: { type: string }
+                replacement_key: { type: string }
+                sell_share_pct: { type: number, default: 100 }
+                buy_amount_rub: { type: number }
+                commission_rate_bps: { type: number }
+      responses:
+        '200': { $ref: '#/components/responses/JsonObject' }
+        '400': { $ref: '#/components/responses/Error' }
+  /api/news:
+    get:
+      summary: Read the collected news feed
+      parameters:
+        - { name: asset_key, in: query, schema: { type: string } }
+        - name: trust_tier
+          in: query
+          schema: { type: string, enum: [tier1_official, tier2_media, tier3_quarantine] }
+      responses:
+        '200': { $ref: '#/components/responses/JsonObject' }
+  /api/news/refresh:
+    post:
+      summary: Collect RSS news and update the optional local cache
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                include_tier3: { type: boolean, default: false }
+                save_cache: { type: boolean, default: true }
+      responses:
+        '200': { $ref: '#/components/responses/JsonObject' }
+  /api/mcp/tools:
+    get:
+      summary: List MCP tool definitions and input schemas
+      responses:
+        '200': { $ref: '#/components/responses/JsonObject' }
+  /api/mcp/rpc:
+    post:
+      summary: Handle MCP JSON-RPC requests
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jsonrpc, method]
+              properties:
+                jsonrpc: { const: '2.0' }
+                method: { type: string }
+                params: { type: object }
+                id: {}
+      responses:
+        '200': { $ref: '#/components/responses/JsonObject' }
+components:
+  parameters:
+    PortfolioId:
+      name: portfolio_id
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    JsonObject:
+      description: JSON response from the VIRA service
+      content:
+        application/json:
+          schema: { type: object, additionalProperties: true }
+    Error:
+      description: Request or resource error
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error]
+            properties:
+              error: { type: string }

@@ -24,3 +24,20 @@ Thumbs.db
 *.zip
 TRAILER VIRA.mp4
 temp_zip/
+
+# Local runtime data (educational snapshots remain versioned)
+data/local/
+# Node / Vite
+node_modules/
+apps/web/dist/
+test-results/
+playwright-report/
+# Local environment
+.env
+.env.*
+!.env.example
+debug.log
+.vira-local/
+
+.unlazy/
+seo-data/

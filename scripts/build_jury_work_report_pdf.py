@@ -758,8 +758,7 @@ def build_pdf(output_path: Path) -> None:
 
 
 if __name__ == "__main__":
-    out_file = Path(__file__).resolve().parent.parent / "docs" / "VIRA_Report.pdf"
+    out_file = Path(__file__).resolve().parent.parent / "docs" / "other" / "reports" / "VIRA_Report.pdf"
+    out_file.parent.mkdir(parents=True, exist_ok=True)
     build_pdf(out_file)
-    import shutil
-    shutil.copy(out_file, out_file.parent.parent / "VIRA_Report.pdf")
-    print(f"Generated: {out_file} and copied to root")
+    print(f"Generated: {out_file}")
