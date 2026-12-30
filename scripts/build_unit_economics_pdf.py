@@ -543,9 +543,7 @@ if __name__ == "__main__":
     out_dir = os.path.dirname(os.path.abspath(__file__))
     project_root = os.path.dirname(out_dir) if "scripts" in out_dir else out_dir
 
-    pdf_docs_path = os.path.join(project_root, "docs", "T_Invest_Copilot_Unit_Economics.pdf")
-    pdf_root_path = os.path.join(project_root, "T_Invest_Copilot_Unit_Economics.pdf")
-
+    reports_dir = os.path.join(project_root, "docs", "other", "reports")
+    os.makedirs(reports_dir, exist_ok=True)
+    pdf_docs_path = os.path.join(reports_dir, "T_Invest_Copilot_Unit_Economics.pdf")
     build_unit_economics_pdf(pdf_docs_path)
-    shutil.copy(pdf_docs_path, pdf_root_path)
-    print(f"Copied Clean Unit Economics PDF to root: {pdf_root_path}")

@@ -1,0 +1,16 @@
+.git
+.agents
+.codex
+.vira-local
+**/node_modules
+**/dist
+**/__pycache__
+**/.venv
+**/.env
+**/.env.*
+data/local
+docs
+seo-data
+tests
+test-results
+playwright-report

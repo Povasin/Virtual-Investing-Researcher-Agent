@@ -1,0 +1,27 @@
+{
+  "name": "vira",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @vira/web",
+    "build": "npm run build -w @vira/web",
+    "typecheck": "npm run typecheck -w @vira/web",
+    "test:e2e": "node scripts/test-frontend.mjs",
+    "test:unit": "node --test apps/web/tests/*.test.mjs",
+    "local": "docker compose -f compose.dev.yaml up -d --build --wait --wait-timeout 120",
+    "local:stop": "docker compose -f compose.dev.yaml stop",
+    "local:restart": "docker compose -f compose.dev.yaml restart && docker compose -f compose.dev.yaml up -d --wait --wait-timeout 120",
+    "local:status": "docker compose -f compose.dev.yaml ps",
+    "local:logs": "docker compose -f compose.dev.yaml logs --tail 100",
+    "local:native": "node scripts/start-local.mjs start",
+    "local:native:stop": "node scripts/start-local.mjs stop",
+    "local:native:status": "node scripts/start-local.mjs status",
+    "local:foreground": "node scripts/start-local.mjs foreground"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

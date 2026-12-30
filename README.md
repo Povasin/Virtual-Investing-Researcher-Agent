@@ -1,10 +1,10 @@
-[Интерактивный веб-прототип (Live Demo)](https://povasin.github.io/Virtual-Investing-Researcher-Agent/) | [Видео-трейлер в браузере](https://povasin.github.io/Virtual-Investing-Researcher-Agent/TRAILER_VIRA.mp4) | [Итоговый отчёт для жюри (PDF)](VIRA_Report.pdf)
+[Интерактивный веб-прототип (Live Demo)](https://povasin.github.io/Virtual-Investing-Researcher-Agent/) | [Видео-трейлер в браузере](https://povasin.github.io/Virtual-Investing-Researcher-Agent/vira-trailer.mp4) | [Итоговый отчёт для жюри (PDF)](docs/other/reports/VIRA_Report.pdf)
 
 # VIRA: Virtual Investing Researcher Agent
 ### Интеллектуальная система анализа портфельного риска, сценарного прогнозирования и проверки первоисточников в экосистеме Т-Инвестиций
 
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Tests Passing](https://img.shields.io/badge/tests-27%20passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/tests-unittest-blue.svg)]()
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0%20external-success.svg)]()
 [![Compliance 39-FZ](https://img.shields.io/badge/Compliance-39--ФЗ%20ЦБ%20РФ-success.svg)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -19,11 +19,11 @@
 
 | Документ / Компонент | Описание | Формат |
 |:---|:---|:---:|
-| **[Итоговый отчёт для жюри](VIRA_Report.pdf)** | Исчерпывающий научно-технический паспорт решения, этапы разработки, математический базис, архитектура, юнит-экономика и метрики | **[PDF](VIRA_Report.pdf)** / [Markdown](docs/VIRA_Report.md) |
-| **[Архитектура и схемы C4](docs/architecture.md)** | Детальная системная архитектура, gRPC/REST схемы и диаграммы взаимодействия | [Markdown](docs/architecture.md) |
-| **[Научное исследование и бэктест](docs/research.md)** | Эмпирическое исследование на MOEX (2022–2024 гг.), поведенческий анализ и 39-ФЗ | [Markdown](docs/research.md) |
-| **[Юнит-экономика и расчеты](docs/unit_economics_and_calculations.md)** | Расчет стоимости инференса, кэширования, окупаемости и ROI для Т-Банка (>3 000%) | [Markdown](docs/unit_economics_and_calculations.md) |
-| **[Дизайн-макет и критерии приёмки](docs/DESIGN.md)** | Спецификация макета v1.7 в дизайн-системе Т-Инвестиций и отчёт по гейтам тестирования | [DESIGN](docs/DESIGN.md) / [GATES](docs/GATES.md) |
+| **[Итоговый отчёт для жюри](docs/other/reports/VIRA_Report.pdf)** | Исчерпывающий научно-технический паспорт решения, этапы разработки, математический базис, архитектура, юнит-экономика и метрики | **[PDF](docs/other/reports/VIRA_Report.pdf)** / [Markdown](docs/other/reports/VIRA_Report.md) |
+| **[Архитектура и схемы C4](docs/03-coding/architecture.md)** | Детальная системная архитектура, gRPC/REST схемы и диаграммы взаимодействия | [Markdown](docs/03-coding/architecture.md) |
+| **[Научное исследование и бэктест](docs/other/BA/research.md)** | Эмпирическое исследование на MOEX (2022–2024 гг.), поведенческий анализ и 39-ФЗ | [Markdown](docs/other/BA/research.md) |
+| **[Юнит-экономика и расчеты](docs/other/BA/unit_economics_and_calculations.md)** | Расчет стоимости инференса, кэширования, окупаемости и ROI для Т-Банка (>3 000%) | [Markdown](docs/other/BA/unit_economics_and_calculations.md) |
+| **[Дизайн-макет и критерии приёмки](docs/02-design/DESIGN.md)** | Спецификация макета v1.7 в дизайн-системе Т-Инвестиций и отчёт по гейтам тестирования | [DESIGN](docs/02-design/DESIGN.md) |
 
 ---
 
@@ -99,64 +99,104 @@ flowchart TB
 
 ---
 
-## Быстрый старт (Zero-Dependency)
+## Быстрый старт
 
-Проект написан на стандартной библиотеке Python 3.10+ и **не требует установки внешних библиотек** для запуска сервера, интерфейса, MCP и тестов:
+Требования: Node.js 24, npm, Python 3.10+ (backend без сторонних библиотек).
 
-### 1. Запуск веб-сервера и REST API:
+### 1. Запуск приложения
+
 ```bash
-# Запуск единого сервера VIRA (хостит веб-интерфейс, REST API и MCP)
+npm ci
+npm run build
 python -m vira --port 8000
 ```
-После запуска откройте в браузере: `http://localhost:8000`
 
-### 2. Запуск статического веб-сайта напрямую:
-Откройте файл [`index.html`](index.html) (или [`vira/web/index.html`](vira/web/index.html)) в любом браузере (Chrome, Safari, Edge, Firefox). Все интерактивные сценарии и расчеты работают локально без сервера.
+Откройте http://127.0.0.1:8000. Сервер отдаёт собранный React-фронтенд и REST API.
 
-### 3. Запуск автоматических тестов (27 тестов):
-```bash
-# 1. Запуск сквозных, приёмочных и новостных тестов сервиса VIRA (19 тестов)
-python -m unittest discover tests
+### Локальный стенд (API + Vite, Docker Compose)
 
-# 2. Запуск модульных тестов математического ядра (8 тестов)
-python -m unittest prototype/test_auditor.py
+```powershell
+npm run local
 ```
-> **Результат:** `27 tests passed in ~5.9s (OK)`.
 
-### 4. Запуск консольного аудитора портфеля:
+Сначала запустите Docker Desktop. Откройте http://127.0.0.1:5173/portfolio/. API работает на http://127.0.0.1:8000/api/health. Контейнеры запускаются в фоне, не зависят от терминала и автоматически перезапускаются при завершении процесса. Vite обновляет интерфейс при изменении исходников; после изменений Python выполните `docker compose -f compose.dev.yaml restart api`. После изменений зависимостей повторите `npm run local`.
+
+```powershell
+npm run local:status   # Статус и healthcheck контейнеров
+npm run local:logs     # Последние 100 строк логов
+npm run local:restart  # Перезапуск
+npm run local:stop     # Остановка без удаления данных
+```
+
+На Windows можно дважды щёлкнуть `scripts/start-local.cmd`: он при необходимости запустит Docker Desktop, затем стенд. Если порты заняты другим проектом, задайте `$env:VIRA_API_PORT=8001` и `$env:VIRA_WEB_PORT=5174` перед запуском. Данные API сохраняются в отдельном Docker-томе `vira-local-data`. Не используйте `down -v`, если хотите их сохранить. Стенд работает, пока Docker Desktop и компьютер включены.
+
+Без Docker доступен запасной вариант: `npm run local:native` (запускайте из обычного терминала Windows, не из управляемой среды агента). Проверка: `npm run local:native:status`; остановка: `npm run local:native:stop`. Логи находятся в `.vira-local/`. `npm run local:foreground` оставляет супервизор в текущем терминале.
+
+### 2. Разработка фронтенда
+
 ```bash
-python prototype/portfolio_auditor.py
+npm run dev
+```
+
+Vite: http://127.0.0.1:5173, изменения сразу отображаются в браузере. Для API параллельно запустите Python на порту 8000.
+
+### 3. Docker
+
+```bash
+docker compose up --build -d
+```
+
+http://127.0.0.1:8080 — Nginx + React; запросы /api проксируются во внутренний Python-контейнер. Локальные данные API в именованном томе. В Windows можно запустить scripts/start-docker.cmd после запуска Docker Desktop.
+
+### 4. Проверки
+
+```bash
+npm run typecheck
+npm run test:unit
+npm run build
+python -m unittest discover -s apps/api/tests -v
+python -m unittest discover -s tests/smoke -v
+npx playwright install chromium
+npm run test:e2e
+```
+
+GitHub Actions проверяет frontend, API, браузерные сценарии и Docker. CD: GitHub Pages (статический демо-интерфейс) и образы web/api в GHCR. Публикация не означает развертывание backend на отдельном удалённом сервере. Демо-вход и MCP-кнопка не являются реальной авторизацией или подключением к брокеру.
+
+### 5. Консольный аудитор
+
+```bash
+python apps/api/prototype/portfolio_auditor.py
 ```
 
 ---
 
 ## Сервер Model Context Protocol (MCP)
 
-В систему встроен сервер протокола MCP (`vira/mcp_tools.py`), предоставляющий 7 готовых инструментов:
+В систему встроен сервер протокола MCP (`apps/api/src/vira/mcp_tools.py`), предоставляющий 7 готовых инструментов:
 
 | Инструмент MCP | Назначение |
 |:---|:---|
-| `vira_get_portfolio_forecast` | Сводка портфеля, вклады бумаг в риск и 3 сценария на 21 сессию |
-| `vira_get_asset_details` | Фундаментальные метрики актива, стакан и предпосылки сценариев |
-| `vira_simulate_action` | Интерактивное What-If моделирование произвольной сделки (покупка/продажа/замена) |
-| `vira_list_rebalance_options` | Ранжированный список допустимых и заблокированных действий с обоснованием |
-| `vira_get_news_feed` | Лента новостей с фильтрацией по прямым/косвенным связям и уровню доверия |
+| `vira_get_overview` | Сводка портфеля, вклады бумаг в риск и 3 сценария на 21 сессию |
+| `vira_analyze_asset` | Фундаментальные метрики актива, стакан и предпосылки сценариев |
+| `vira_simulate_what_if` | Интерактивное What-If моделирование произвольной сделки (покупка/продажа/замена) |
+| `vira_compare_options` | Ранжированный список допустимых и заблокированных действий с обоснованием |
+| `vira_get_news` | Лента новостей с фильтрацией по прямым/косвенным связям и уровню доверия |
 | `vira_refresh_news` | Живой сбор свежих новостей из лент ЦБ РФ, «Интерфакса» и РБК |
-| `vira_verify_claim` | Проверка факта или числа против эталонных первоисточников отчёта |
+| `vira_list_portfolios` | Список учебных портфелей и их параметров |
 
 ---
 
 ## Результаты исследования и юнит-экономика
 
 ### 1. Эмпирический бэктест на данных MOEX (2022–2024 гг.)
-Детальный исследовательский отчёт представлен в [`docs/research.md`](docs/research.md):
+Детальный исследовательский отчёт представлен в [`docs/other/BA/research.md`](docs/other/BA/research.md):
 - **Снижение максимальной просадки (Max Drawdown):** с **-38.4%** (Buy & Hold) до **-14.7%** (VIRA Copilot) — улучшение на **23.7 п.п.**;
 - **Коэффициент Сортино:** рост с **0.38** до **2.15**;
 - **Опережение рынка при выявлении скрытых долговых рисков:** на **20–45 дней** раньше дисконтирования котировками;
 - **Числовые ошибки и галлюцинации:** снижены до **0.00%** благодаря детерминированному цензору.
 
 ### 2. Юнит-экономика для экосистемы Т-Банка
-Детальный финансовый расчёт представлен в [`docs/unit_economics_and_calculations.md`](docs/unit_economics_and_calculations.md):
+Детальный финансовый расчёт представлен в [`docs/other/BA/unit_economics_and_calculations.md`](docs/other/BA/unit_economics_and_calculations.md):
 - **Стоимость AI-сопровождения 1 активного клиента:** **0.34 руб./мес.** (эффективность семантического кэширования в Redis >94%);
 - **Годовой эффект от снижения оттока розничных депозитов и комиссий:** **+124.9 млн руб./год**;
 - **ROI внедрения:** **> 3 000%** при сроке окупаемости инвестиций **менее 1 месяца**.
@@ -165,53 +205,40 @@ python prototype/portfolio_auditor.py
 
 ## Структура репозитория
 
+```text
+VIRA/
+├── apps/
+│   ├── web/                  # Единственный фронтенд (React + TypeScript + Vite)
+│   │   ├── index.html
+│   │   ├── src/              # TSX, TypeScript и CSS
+│   │   └── public/           # Иконка, иллюстрация и трейлер
+│   └── api/                  # Python API и MCP
+│       ├── src/vira/         # Ядро, модели, агент, сервер
+│       ├── tests/            # Backend unit/acceptance tests
+│       └── prototype/        # Независимый исследовательский прототип
+├── contracts/                # REST API и MCP-контракты
+├── data/
+│   ├── educational/          # Версионируемые учебные данные
+│   └── local/                # Локальный кеш (игнорируется Git)
+├── docs/
+│   ├── 01-requirements/
+│   ├── 02-design/
+│   ├── 03-coding/
+│   └── other/                # Бизнес-анализ и отчёты
+├── scripts/                  # Генерация архивов и отчётов
+├── tests/
+│   ├── e2e/                  # Проверки пользовательских сценариев
+│   └── smoke/                # Проверки запуска и статических ресурсов
+├── vira/                     # Совместимость с python -m vira
+├── .github/workflows/         # CI, Pages и GHCR
+└── README.md
 ```
-t_invest/
-├── index.html                   # Точка входа веб-приложения (Live Demo)
-├── style.css                    # Стили дизайн-системы Т-Инвестиций
-├── app.js                       # Интерактивное ядро интерфейса (3 экрана)
-├── TRAILER_VIRA.mp4             # Видео-демонстрация системы (26 МБ)
-├── VIRA_Report.pdf              # Итоговый отчёт для экспертного жюри
-├── README.md                    # Паспорт проекта и документация
-├── requirements.txt             # Зависимости (Zero External)
-├── LICENSE                      # Лицензия MIT
-│
-├── vira/                        # Основной Python-пакет сервиса
-│   ├── web/                     # Статические файлы интерфейса
-│   ├── engine.py                # Детерминированное расчетное риск-ядро
-│   ├── news_ingestor.py         # 3-уровневый сборщик новостей
-│   ├── mcp_tools.py             # 7 инструментов протокола MCP
-│   ├── server.py                # Zero-dependency HTTP/REST сервер
-│   ├── agent.py                 # Логика формулирования объяснений
-│   ├── service.py               # Фасад бизнес-сервиса VIRA
-│   └── models.py                # Модели данных и валидация
-│
-├── tests/                       # 19 сквозных и интеграционных тестов
-│   ├── test_vira_acceptance.py
-│   ├── test_news_ingestor.py
-│   └── test_vira_e2e.py
-│
-├── prototype/                   # Модуль первичного аудита портфеля (8 тестов)
-│   ├── portfolio_auditor.py
-│   └── test_auditor.py
-│
-├── docs/                        # Научные и проектные материалы
-│   ├── VIRA_Report.pdf
-│   ├── VIRA_Report.md
-│   ├── architecture.md
-│   ├── research.md
-│   ├── unit_economics_and_calculations.md
-│   ├── DESIGN.md
-│   └── GATES.md
-│
-└── scripts/                     # Скрипты компиляции отчетов
-    ├── build_jury_work_report_pdf.py
-    ├── build_full_pdf_report.py
-    └── build_unit_economics_pdf.py
-```
+
+Один источник фронтенда: `apps/web`. Python-пакет `vira` в корне только сохраняет совместимость с прежней командой запуска; вся реализация API находится в `apps/api/src/vira`. Подробности и текущее устройство: [архитектура репозитория](docs/03-coding/repository-layout.md).
 
 ---
 
 ## Лицензия
 Проект распространяется под лицензией [MIT](LICENSE).
 Разработано для участия в отборе «Инвест. Премаркет» (Т-Банк / Т-Инвестиции).
+
