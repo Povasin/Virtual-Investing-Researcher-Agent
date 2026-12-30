@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {labPresets} from '../../apps/web/src/researchData';
 test.beforeEach(async({page})=>{await page.route('https://fonts.googleapis.com/**',r=>r.abort());await page.route('https://fonts.gstatic.com/**',r=>r.abort());});
 test('authentication layout and social provider feedback',async({page})=>{
  await page.goto('/portfolio/');
@@ -66,17 +67,14 @@ test('portfolio, asset, compare, report and source interactions',async({page})=>
 test('assistant, laboratory, feed, sign-in and mobile',async({page})=>{
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto('/assistant/');await page.locator('#demo-login-btn').click();
- await page.locator('#assistant-query-input').fill('Купить Вектор');await page.locator('#assistant-form button[type=submit]').click();
- await expect(page.locator('[data-assistant-variant="vctr"]')).toHaveAttribute('aria-pressed','true');
- await page.locator('#assistant-stress-slider').fill('-15');
- await expect(page.locator('[data-stress-label]')).toContainText('15%');
- await page.locator('[data-nav="lab"]').click();await page.locator('[data-lab-preset="div"]').click();
+ await expect(page.locator('.assistant-coming-soon h1')).toContainText('в разработке');
+ await expect(page.locator('.assistant-coming-soon-art')).toBeVisible();
+ await expect(page.locator('#assistant-query-input')).toHaveCount(0);
+ await page.locator('[data-nav="lab"]').click();await page.locator('#lab-hypothesis-input').fill(labPresets.div.hypothesis);await page.locator('#lab-form button[type=submit]').click();
  await expect(page.locator('main')).toContainText('14,8%');
  await page.locator('[data-nav="feed"]').click();await page.locator('#feed-rule-input').fill('Тестовое правило');await page.locator('#feed-rule-form button[type=submit]').click();
  await expect(page.locator('main')).toContainText('Тестовое правило');await page.locator('[data-remove-rule="0"]').click();
  await expect(page.locator('main')).not.toContainText('Тестовое правило');
- await page.locator('#mcp-connect-btn').click();await expect(page.locator('#mcp-dialog')).toBeVisible();await page.locator('#mcp-form button[type=submit]').click();
- await expect(page.locator('#mcp-status-label')).toContainText('Песочница');
  await page.locator('#logout-btn').click();await expect(page.locator('#auth-gate')).toBeVisible();
  await page.locator('#demo-login-btn').click();await page.setViewportSize({width:375,height:812});await page.locator('[data-nav="portfolio"]').click();
  await expect(page.locator('.portfolio-columns')).toBeVisible();
@@ -91,4 +89,19 @@ test('legacy URL is replaced by canonical path',async({page})=>{
  await expect(page).toHaveURL(/\/instruments\/svtx\/\?tab=scenarios$/);
  await page.locator('#demo-login-btn').click();
  await expect(page.locator('.assumptions')).toBeVisible();
+});
+
+test('news detail returns to the originating section',async({page})=>{
+ await page.goto('/feed/');await page.locator('#demo-login-btn').click();
+ await page.locator('.feed-card').first().click();
+ await expect(page).toHaveURL(/\/news\/debt\/$/);
+ const back=page.locator('.workspace-portfolio-back');
+ await expect(back).toHaveAttribute('href','/feed/');
+ await expect(page.locator('[data-nav="feed"]')).toHaveAttribute('aria-current','page');
+ await page.reload();await back.click();await expect(page).toHaveURL(/\/feed\/$/);
+ await page.locator('[data-nav="portfolio"]').click();
+ await page.locator('.portfolio-alert').first().locator('a').first().click();
+ await expect(page).toHaveURL(/\/news\/debt\/$/);
+ await expect(back).toHaveAttribute('href','/portfolio/');
+ await back.click();await expect(page).toHaveURL(/\/portfolio\/$/);
 });

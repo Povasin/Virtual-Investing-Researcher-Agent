@@ -4,6 +4,7 @@ import {LabView} from './LabView';
 import {useRef,useState} from 'react';
 import { icon } from './ui';
 import {appHref} from './navigation';
+import {feedEventRoute} from './model';
 import { feedEvents,feedEventDate,type LabState,type FeedState } from './researchData';
 
 function FeedRules({rules}:{rules:string[]}) {
@@ -28,15 +29,17 @@ function FeedRules({rules}:{rules:string[]}) {
 }
 
 function FeedEventCard({event:ev}:{event:typeof feedEvents[number]}) {
-  const tone=ev.quarantine?'bad':ev.badge==='Первоисточник'?'good':'neutral';
-  return <a className={'card feed-card'+(ev.quarantine?' feed-card-muted':'')} href={appHref({page:'feed-event',feedEventId:ev.id})} aria-label={`Открыть новость: ${ev.title}`}>
-    <div className="feed-event-icon" aria-hidden="true"><span className={ev.quarantine?'feed-icon-muted':ev.ticker==='SVTX'?'feed-icon-yellow':ev.ticker==='VCTR'?'feed-icon-green':'feed-icon-neutral'}>{ev.quarantine?'?':ev.ticker==='SVTX'?'СТ':ev.ticker==='VCTR'?'В':'ЦБ'}</span></div>
+  const attention=ev.quarantine?{tone:'neutral',mark:'?',label:'Не подтверждено, не учитывается'}:ev.id==='e3'?{tone:'positive',mark:'✓',label:'Положительный сигнал'}:{tone:'attention',mark:'!',label:'Требует внимания'};
+  const date=feedEventDate(ev.daysAgo);
+  const dateLabel=new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));
+  return <a className={'card feed-card'+(ev.quarantine?' feed-card-muted':'')} href={appHref(feedEventRoute(ev.id))} aria-label={`Открыть новость: ${ev.title}. ${attention.label}`}>
+    <div className="feed-event-icon" title={attention.label} aria-hidden="true"><span className={ev.quarantine?'feed-icon-muted':ev.ticker==='SVTX'?'feed-icon-yellow':ev.ticker==='VCTR'?'feed-icon-green':'feed-icon-neutral'}>{ev.quarantine?'?':ev.ticker==='SVTX'?'СТ':ev.ticker==='VCTR'?'В':'ЦБ'}</span><i className={'feed-attention-mark '+attention.tone}>{attention.mark}</i></div>
     <div className="feed-event-content">
       <h3>{ev.title}</h3>
       <p className="feed-event-summary" title={ev.summary.includes("P10")?p10Explanation:undefined}>{ev.summary}</p>
     </div>
-    <div className="feed-event-source"><strong>{icon('calendar')}<span>{ev.date}</span></strong><span>{icon('source')}<span>{ev.source}</span></span></div>
-    <span className={`feed-event-status ${tone}`}><span className="feed-status-mark" aria-hidden="true">{tone==='good'?'✓':tone==='bad'?'!':'·'}</span><span>{ev.badge}</span>{icon('arrow')}</span>
+    <div className="feed-event-source"><strong>{icon('calendar')}<time dateTime={date}>{dateLabel}</time></strong><span>{icon('source')}<span>{ev.source}</span></span></div>
+    <span className="feed-event-status feed-event-more" title={ev.badge}>Подробнее</span>
   </a>;
 }
 

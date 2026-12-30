@@ -9,7 +9,7 @@ import {ResearchView} from './ResearchView';
 import {AssistantView} from './AssistantView';
 import {initialLabState,initialFeedState,feedEvents,labPresets,getLabStateForHypothesis,type LabState} from './researchData';
 import {AuthGate,Header,getSessionUser,saveSession,type SessionUser} from './Shell';
-import {appHref,readRoute,routeFromUrl} from './navigation';
+import {appHref,readRoute,routeFromUrl,getDetailBack,hasDetailBack} from './navigation';
 import {SiteFooter} from './SiteFooter';
 const initialView=(route:Route):ViewState=>({mode:route.mode||'topup',horizon:route.days?horizons[route.days]:month,tab:route.tab||'history',newsFilter:'all'});
 export default function App(){
@@ -18,6 +18,8 @@ export default function App(){
  const sourceRef=useRef<HTMLDialogElement>(null),mainRef=useRef<HTMLElement>(null),opener=useRef<HTMLElement|null>(null);
  const [source,setSource]=useState<{title:string;body:string}|null>(null);
  const view={...initialView(route),newsFilter};
+ const latestNewsFilter=useRef(newsFilter);latestNewsFilter.current=newsFilter;
+ const detailBack=getDetailBack(route);
  const sectionIdentity=[route.page,route.key??'',route.optionId??'',route.newsId??'',route.feedEventId??''].join(':');
  const lastSection=useRef(sectionIdentity);
  const sectionAnimation=useRef(false);
@@ -35,11 +37,21 @@ export default function App(){
  },[sectionIdentity]);
  const login=(u:SessionUser)=>{saveSession(u);setUser(u);};
  const logout=()=>{saveSession(null);setUser(null);};
- const focusHeading=()=>requestAnimationFrame(()=>{window.scrollTo({top:0,left:0,behavior:'instant'});const h=mainRef.current?.querySelector('h1');h?.setAttribute('tabindex','-1');h?.focus({preventScroll:true});});
- const updateRoute=(next:Route,reset=true)=>{setRoute(next);if(reset){setNewsFilter('all');setReason('debt-risk');focusHeading();}};
- const navigate=(next:Route,reset=true)=>{const href=appHref(next);if(location.pathname+location.search!==href)history.pushState(null,'',href);updateRoute(next,reset);};
+ const focusHeading=(scrollY=0)=>requestAnimationFrame(()=>{window.scrollTo({top:scrollY,left:0,behavior:'instant'});const h=mainRef.current?.querySelector('h1');h?.setAttribute('tabindex','-1');h?.focus({preventScroll:true});});
+ const updateRoute=(next:Route,reset=true,scrollY=0,filter:NewsFilter='all')=>{setRoute(next);if(reset){setNewsFilter(filter);setReason('debt-risk');focusHeading(scrollY);}};
+ const navigate=(next:Route,reset=true)=>{
+  const href=appHref(next),currentHref=location.pathname+location.search;
+  if(currentHref!==href){
+   const current=routeFromUrl(new URL(location.href)),back=getDetailBack(current);
+   history.replaceState({...history.state,viraScrollY:window.scrollY,viraNewsFilter:latestNewsFilter.current},'',currentHref);
+   const state=hasDetailBack(next)&&current.page!=='not-found'?
+    (!reset?(back?{viraReturnTo:back.href,viraReturnSteps:back.steps+1}:null):{viraReturnTo:currentHref,viraReturnSteps:1}):null;
+   history.pushState(state,'',href);
+  }
+  updateRoute(next,reset);
+ };
  useEffect(()=>{
-  const onLocation=()=>updateRoute(readRoute());
+  const onLocation=()=>updateRoute(readRoute(),true,history.state?.viraScrollY||0,history.state?.viraNewsFilter||'all');
   const onLink=(event:globalThis.MouseEvent)=>{
    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||!(event.target instanceof Element))return;
    const anchor=event.target.closest<HTMLAnchorElement>('a[href]');
@@ -48,7 +60,12 @@ export default function App(){
    if(url.origin!==location.origin||url.hash)return;
    const next=routeFromUrl(url);
    if(next.page==='not-found')return;
-   event.preventDefault();navigate(next);
+   event.preventDefault();
+   const back=getDetailBack(routeFromUrl(new URL(location.href)));
+   if(anchor.hasAttribute('data-workspace-return')&&back&&back.href===url.pathname+url.search){
+    history.go(-back.steps);return;
+   }
+   navigate(next);
   };
   window.addEventListener('popstate',onLocation);document.addEventListener('click',onLink);
   return()=>{window.removeEventListener('popstate',onLocation);document.removeEventListener('click',onLink);};
@@ -70,6 +87,6 @@ export default function App(){
  };
  const submit:FormEventHandler<HTMLElement>=(e)=>{if(!(e.target instanceof HTMLFormElement))return;const form=e.target;const read=(id:string)=>form.querySelector<HTMLInputElement|HTMLTextAreaElement>('#'+id)?.value.trim()||'';if(form.id==='lab-form'){e.preventDefault();const hypothesis=read('lab-hypothesis-input');if(hypothesis)setLab(getLabStateForHypothesis(hypothesis));}else if(form.id==='feed-rule-form'){e.preventDefault();const val=read('feed-rule-input');if(val&&!feed.rules.includes(val)){setFeed(old=>({...old,rules:[val,...old.rules]}));form.reset();}}};
  const research=['assistant','lab','feed'].includes(route.page);
- return <><button type="button" className="skip" onClick={()=>{if(mainRef.current)mainRef.current.focus();else document.getElementById('auth-title')?.focus();}}>К содержанию</button>{!user?<AuthGate onLogin={login}/>:<div className="workspace-layout"><Header nav={route.page==='feed-event'?'feed':research?route.page:'portfolio'} feedBack={route.page==='feed-event'?appHref({page:'feed'}):undefined} user={user} onLogout={logout} portfolio={modes[view.mode]} portfolioBack={route.page==='asset'||route.page==='news'?appHref({page:'portfolio',mode:view.mode,days:String(view.horizon.days)}):undefined} assetBack={route.page==='asset-risk'?appHref({page:'asset',key:route.key,mode:view.mode,days:String(view.horizon.days),tab:'scenarios'}):undefined} portfolioPeriod={route.page==='portfolio'?view.horizon:undefined} onPeriodChange={period=>navigate({...route,days:String(period.days)},false)} feedDateRange={feed.dateRange} onFeedDateChange={dateRange=>setFeed(old=>({...old,dateRange}))}/><main className="shell workspace-main" id="main" tabIndex={-1} ref={mainRef} onClick={click} onSubmit={submit}>{route.page==='not-found'?<section className="card"><h1>Страница не найдена</h1><p>Проверьте адрес или вернитесь к портфелю.</p><a className="button" href={appHref({page:'portfolio'})}>К портфелю</a></section>:route.page==='feed-event'&&route.feedEventId?<FeedEventDetailView key={route.feedEventId} id={route.feedEventId}/>:route.page==='news'&&route.newsId?<NewsDetailView key={route.newsId} id={route.newsId} view={view}/>:route.page==='asset-risk'&&route.key?<AssetRiskView key={route.key} assetKey={route.key} view={view}/>:route.page==='assistant'?<AssistantView key={user.identity} userIdentity={user.identity}/>:research?<ResearchView page={route.page} labState={lab} feedState={feed} resetFeedFilters={()=>setFeed(old=>({...old,tab:'all',dateRange:{start:'',end:''}}))}/>:<PortfolioView view={view} route={route} decision={decisions[appHref(route)]} activeReason={reason} userName={user.name}/>}</main><SiteFooter/></div>}
+ return <><button type="button" className="skip" onClick={()=>{if(mainRef.current)mainRef.current.focus();else document.getElementById('auth-title')?.focus();}}>К содержанию</button>{!user?<AuthGate onLogin={login}/>:<div className="workspace-layout"><Header returnLink={detailBack} nav={route.page==='feed-event'||(route.page==='news'&&detailBack?.page==='feed')?'feed':research?route.page:'portfolio'} feedBack={route.page==='feed-event'?appHref({page:'feed'}):undefined} user={user} onLogout={logout} portfolio={modes[view.mode]} portfolioBack={route.page==='asset'||route.page==='news'?appHref({page:'portfolio',mode:view.mode,days:String(view.horizon.days)}):undefined} assetBack={route.page==='asset-risk'?appHref({page:'asset',key:route.key,mode:view.mode,days:String(view.horizon.days),tab:'scenarios'}):undefined} portfolioPeriod={route.page==='portfolio'?view.horizon:undefined} onPeriodChange={period=>navigate({...route,days:String(period.days)},false)} feedDateRange={feed.dateRange} onFeedDateChange={dateRange=>setFeed(old=>({...old,dateRange}))}/><main className="shell workspace-main" id="main" tabIndex={-1} ref={mainRef} onClick={click} onSubmit={submit}>{route.page==='not-found'?<section className="card"><h1>Страница не найдена</h1><p>Проверьте адрес или вернитесь к портфелю.</p><a className="button" href={appHref({page:'portfolio'})}>К портфелю</a></section>:route.page==='feed-event'&&route.feedEventId?<FeedEventDetailView key={route.feedEventId} id={route.feedEventId}/>:route.page==='news'&&route.newsId?<NewsDetailView key={route.newsId} id={route.newsId} view={view}/>:route.page==='asset-risk'&&route.key?<AssetRiskView key={route.key} assetKey={route.key} view={view}/>:route.page==='assistant'?<AssistantView key={user.identity} userIdentity={user.identity}/>:research?<ResearchView page={route.page} labState={lab} feedState={feed} resetFeedFilters={()=>setFeed(old=>({...old,tab:'all',dateRange:{start:'',end:''}}))}/>:<PortfolioView view={view} route={route} decision={decisions[appHref(route)]} activeReason={reason} userName={user.name}/>}</main><SiteFooter/></div>}
  <dialog id="source-dialog" aria-labelledby="source-title" ref={sourceRef} onClose={()=>{setSource(null);opener.current?.focus();opener.current=null;}}>{source&&<><h2 id="source-title">{source.title}</h2><p>{source.body}</p><form method="dialog"><button className="button secondary" type="submit">Закрыть</button></form></>}</dialog></>;
 }

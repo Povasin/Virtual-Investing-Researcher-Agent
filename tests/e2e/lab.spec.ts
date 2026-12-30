@@ -13,7 +13,7 @@ test('laboratory switches demonstration scenarios without attributing them to cu
   });
   await page.goto('/lab/');
   await page.locator('#demo-login-btn').click();
-  await expect(page.locator('#app-footer')).toHaveCount(0);
+  await expect(page.locator('#app-footer')).toBeVisible();
   await expect(page.locator('.lab-step')).toHaveCount(3);
   await expect.poll(()=>page.locator('.lab-step-art').evaluateAll(images=>images.every(image=>image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0&&image.src.includes('/lab-step-')))).toBe(true);
   await expect(page.locator('.lab-demo-label')).toHaveCount(0);

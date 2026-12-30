@@ -2019,6 +2019,11 @@ body:has(.workspace-layout) { background: #fff; }
 .feed-stream .feed-card { display:grid; grid-template-columns:52px minmax(0,760px) minmax(138px,1fr) minmax(160px,182px); align-items:center; gap:12px 16px; border:0; border-radius:12px; background:#f4f4f5; box-shadow:none; padding:14px; min-height:94px; }
 .feed-event-icon { display:grid; place-items:center; width:52px; height:52px; background:white; border-radius:11px; }
 .feed-event-icon>span { display:grid; place-items:center; width:34px; height:34px; border-radius:9px; font-size:14px; font-weight:750; }
+.feed-event-icon{position:relative}
+.feed-event-icon .feed-attention-mark{position:absolute;right:3px;bottom:3px;width:16px;height:16px;display:grid;place-items:center;background:var(--ink);color:#fff;border:2px solid #fff;border-radius:50%;font-size:10px;font-weight:750;font-style:normal;line-height:1}
+.feed-event-icon .feed-attention-mark.positive{background:#196247;color:#fff}
+.feed-event-icon .feed-attention-mark.neutral{background:#d8dce2;color:var(--ink)}
+@media(max-width:520px){.feed-event-icon .feed-attention-mark{right:0;bottom:0}}
 .feed-icon-yellow { background:#ffdf36; color:var(--ink); }
 .feed-icon-green { background:#e2f1e9; color:#23654f; }
 .feed-icon-neutral { background:#e8ebee; color:#495464; }
@@ -2032,6 +2037,7 @@ body:has(.workspace-layout) { background: #fff; }
 .feed-event-status.good { background:#dff1e9; color:#196247; }
 .feed-event-status.bad { background:#f9e3e7; color:#943a50; }
 .feed-event-status.neutral { background:#e9eaed; color:#515966; }
+.feed-event-status.feed-event-more{display:grid;grid-template-columns:1fr;place-items:center;min-height:38px;border-radius:8px;background:var(--ink);color:#fff;font-size:12px;font-weight:700;white-space:nowrap}
 .feed-status-mark { display:grid; place-items:center; width:19px; height:19px; border-radius:6px; background:#ffffff75; font-size:13px; font-weight:800; }
 .feed-event-status .ui-icon { width:14px; height:14px; justify-self:end; transition:transform 150ms ease; }
 .feed-event-status[aria-expanded=true] .ui-icon { transform:rotate(90deg); }
@@ -2116,8 +2122,25 @@ body:has(.workspace-layout) { background: #fff; }
 .news-overview-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:24px;align-items:stretch}
 .news-overview-grid .news-detail-hero{min-width:0;align-content:center}
 .news-overview-grid .news-sources-button{justify-self:start;gap:8px;min-height:40px}
+.news-hero-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.news-hero-footer .news-source-badge{flex:none;padding-inline:12px;min-height:30px}
 .news-sources-button .ui-icon{width:15px;height:15px}
 .news-uncertainty-wide{grid-column:1/-1}
+.news-causal-graph{display:flex;align-items:center;gap:0;min-width:0;background:#f4f4f5;border-radius:12px;padding:20px}
+.news-graph-node{flex:1 1 0;min-width:0;min-height:110px;display:grid;align-content:center;justify-items:center;gap:10px;padding:16px;background:#fff;border-radius:11px;text-align:center;color:var(--ink);font-size:14px;line-height:1.4;font-weight:650}
+.news-graph-icon{width:34px;height:34px;display:grid;place-items:center;background:#f4f4f5;border-radius:9px;color:var(--ink)}
+.news-graph-icon .ui-icon{width:19px;height:19px}
+.news-graph-node.outcome{background:#fff0b2}
+.news-graph-node.outcome .news-graph-icon{background:#ffffff80}
+.news-graph-connector{flex:0 0 42px;height:2px;background:#a7aab0;position:relative}
+.news-graph-connector::after{content:'';position:absolute;right:2px;top:50%;width:7px;height:7px;border-top:2px solid #a7aab0;border-right:2px solid #a7aab0;transform:translateY(-50%) rotate(45deg)}
+.news-graph-branch{flex:1.05 1 0;min-width:0;display:grid;gap:12px;position:relative;padding-left:16px}
+.news-graph-branch::before{content:'';position:absolute;left:0;top:25%;bottom:25%;width:16px;border:2px solid #a7aab0;border-right:0;border-radius:7px 0 0 7px}
+.news-graph-branch .news-graph-node{min-height:54px;padding:10px 12px;font-size:13px}
+.news-summary-section{grid-template-rows:auto 1fr}
+.news-summary-card{display:flex;align-items:center;background:#fff6d5;border-radius:11px;padding:18px 22px}
+.news-summary-card p{max-width:none;line-height:1.65;font-size:14px;color:var(--ink)}
+@media(max-width:860px){.news-causal-graph{flex-direction:column;align-items:stretch;padding:14px}.news-graph-node{flex:auto;min-height:72px;grid-template-columns:34px minmax(0,1fr);justify-items:start;align-items:center;text-align:left;gap:12px}.news-graph-connector{align-self:center;flex:0 0 26px;width:2px;height:26px}.news-graph-connector::after{right:auto;left:50%;top:auto;bottom:2px;transform:translateX(-50%) rotate(135deg)}.news-graph-branch{flex:auto;padding:16px 0 0;grid-template-columns:1fr 1fr;gap:10px}.news-graph-branch::before{left:25%;right:25%;top:0;bottom:auto;width:auto;height:16px;border:2px solid #a7aab0;border-bottom:0;border-radius:7px 7px 0 0}.news-graph-branch .news-graph-node{display:grid;grid-template-columns:1fr;justify-items:center;text-align:center;min-height:66px}}
 .news-sources-dialog{width:min(490px,calc(100% - 32px));margin:auto}
 .news-sources-dialog .news-source-card{margin-top:16px}
 .news-sources-dialog .button{width:100%}
@@ -2138,6 +2161,9 @@ body:has(.workspace-layout) { background: #fff; }
 .news-detail-hero-top{justify-content:space-between}
 .news-detail-asset .position-icon{width:54px;height:54px}
 .news-detail-asset>div{display:grid;gap:3px}.news-detail-asset strong{font-size:15px}.news-detail-asset small{color:var(--muted);font-size:12px}
+.news-asset-link{color:var(--ink);text-decoration:none;border-radius:9px;cursor:pointer}
+.news-asset-link:hover strong{text-decoration:underline;text-underline-offset:3px}
+.news-asset-link:focus-visible{outline:2px solid #d6ae12;outline-offset:3px}
 .news-detail-meta time{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px;font-weight:600}.news-detail-meta .ui-icon{width:15px;height:15px;color:var(--ink)}
 .news-detail-status{display:inline-flex;align-items:center;justify-content:center;min-height:28px;padding:5px 10px;border-radius:8px;font-size:12px;font-weight:700;line-height:1.35;text-align:center}
 .news-detail-status.warn{background:#fff0b2;color:#77580b}.news-detail-status.good{background:#def1e8;color:#185e46}.news-detail-status.neutral{background:#e5e7ea;color:#555d69}
@@ -2184,6 +2210,10 @@ body:has(.workspace-layout) { background: #fff; }
 }
 /* Investment assistant — same open editorial canvas as portfolio and laboratory. */
 .assistant-page{display:grid;gap:24px;min-width:0}
+.workspace-main:has(>.assistant-coming-soon){display:grid}
+.assistant-page.assistant-coming-soon{place-content:center;justify-items:center;gap:22px;min-height: min(65vh,520px);padding:24px;text-align:center}
+.assistant-coming-soon-art{display:block;width:min(340px,100%);height:auto;object-fit:contain;pointer-events:none}
+.assistant-coming-soon h1{font-size:clamp(23px,3vw,36px);font-weight:800;letter-spacing:-.04em;line-height:1.2;max-width:24ch}
 .assistant-hero{position:relative;display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);align-items:end;gap:24px;padding:24px 24px 20px;background:#f3f3f3;border-radius:14px;min-width:0;isolation:isolate}
 .assistant-hero-content{min-width:0;display:grid;gap:8px;z-index:1}
 .assistant-kicker{font-size:12px;color:var(--muted);font-weight:550}

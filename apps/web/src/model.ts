@@ -133,6 +133,11 @@ export const newsIds=['debt','vector-report','city-finance-terms','liquidity'] a
 export type NewsId=typeof newsIds[number];
 export const feedEventSlugs={e1:'svtx-floating-debt',e2:'cbr-key-rate',e3:'vctr-cash-flow',e4:'svtx-rumor'} as const;
 export type FeedEventId=keyof typeof feedEventSlugs;
+export const feedEventNewsIds:Partial<Record<FeedEventId,NewsId>>={e1:'debt',e3:'vector-report'};
+export function feedEventRoute(id:FeedEventId):Route{
+  const newsId=feedEventNewsIds[id];
+  return newsId?{page:'news',newsId}:{page:'feed-event',feedEventId:id};
+}
 const validReport=(id:string,mode:string,risk:boolean)=>
   (risk||mode==='review'?['hold','sell',risk?'reduce':'replace']:['hold','add','alternative']).includes(id);
 
@@ -172,7 +177,7 @@ export function parseRoute(url:string):Route {
   if(path==='/compare')return {page:'compare',mode,days,reduceRisk};
   if(path==='/assistant'||path==='/lab'||path==='/feed')return {page:path.slice(1) as 'assistant'|'lab'|'feed'};
   const event=path.match(/^\/feed\/events\/([a-z-]+)$/);
-  if(event){const id=(Object.keys(feedEventSlugs) as FeedEventId[]).find(key=>feedEventSlugs[key]===event[1]);if(id)return {page:'feed-event',feedEventId:id};}
+  if(event){const id=(Object.keys(feedEventSlugs) as FeedEventId[]).find(key=>feedEventSlugs[key]===event[1]);if(id){const route=feedEventRoute(id);return route.page==='news'?{...route,mode,days}:route;}}
   const news=path.match(/^\/news\/([a-z-]+)$/);
   if(news&&newsIds.includes(news[1] as NewsId))return {page:'news',newsId:news[1] as NewsId,mode,days};
   const instrumentRisk=path.match(/^\/instruments\/([a-z0-9-]+)\/risk$/);

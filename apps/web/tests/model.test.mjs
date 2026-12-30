@@ -55,3 +55,10 @@ test('legacy bookmarks migrate to clean paths without emitting fragments',()=>{
   assert.equal(routePath(parseLegacyRoute('#report/topup/21/add')),'/reports/add/');
   assert.equal(parseLegacyRoute('#asset/missing').page,'not-found');
 });
+
+test('matching feed events open their original portfolio news detail',()=>{
+  assert.equal(routePath(parseRoute('/feed/events/svtx-floating-debt/')),'/news/debt/');
+  assert.equal(routePath(parseRoute('/feed/events/vctr-cash-flow/')),'/news/vector-report/');
+  assert.equal(routePath(parseRoute('/feed/events/cbr-key-rate/')),'/feed/events/cbr-key-rate/');
+  assert.equal(routePath(parseRoute('/feed/events/svtx-rumor/')),'/feed/events/svtx-rumor/');
+});

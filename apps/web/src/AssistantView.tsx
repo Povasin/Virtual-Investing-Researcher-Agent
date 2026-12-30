@@ -44,7 +44,14 @@ function Goals({scenario}:{scenario:AssistantScenario}){
   const goals=[{title:'Дивиденды',status:reducing?'Требует проверки':stockChange>0?'Требует проверки':'Без изменений',kind:reducing||stockChange>0?'warning':'success',text:reducing?'Доля СеверТеха уменьшится. Дивидендный поток нужно пересчитать.':stockChange>0?'Увеличится доля акций. Выплаты по Вектору не подтверждены расчётом.':'Состав дивидендных позиций не меняется.'},{title:'Сохранение капитала',status:scenario.limits.length?'Нарушен лимит':scenario.result.monthLoss<original.monthLoss?'Риск снижен':'В пределах лимитов',kind:scenario.limits.length?'warning':'success',text:scenario.limits.length?scenario.limits.join(' · '):`Предполагаемый месячный убыток: ${money(scenario.result.monthLoss)}. Гарантия сохранения капитала не оценивается.`}];
   return <section className="assistant-panel"><h2>Инвестиционные цели</h2><div className="assistant-goals">{goals.map(goal=><article key={goal.title} className="assistant-goal"><span className={'assistant-goal-mark '+goal.kind}>{goal.kind==='success'?'✓':'!'}</span><div><div className="assistant-goal-title"><strong>{goal.title}</strong><span>{goal.status}</span></div><p>{goal.text}</p></div></article>)}</div></section>;
 }
-export function AssistantView({userIdentity}:{userIdentity:string}){
+export function AssistantView(_props:{userIdentity:string}){
+  return <div className="assistant-page assistant-coming-soon">
+    <HeroIllustration className="assistant-coming-soon-art" name="assistant-hero.png"/>
+    <h1>Инвестиционный помощник в разработке</h1>
+  </div>;
+}
+
+export function AssistantWorkspace({userIdentity}:{userIdentity:string}){
   const historyKey='vira_assistant_history_v2:'+userIdentity.toLowerCase();
   const [history,setHistory]=useState(()=>readHistory(historyKey));
   const [intent,setIntent]=useState<AssistantIntent>(()=>history[0]?.intent||initialIntent);
