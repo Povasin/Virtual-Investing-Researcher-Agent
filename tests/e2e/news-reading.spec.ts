@@ -1,0 +1,33 @@
+import {test,expect} from '@playwright/test';
+
+test('news analysis groups financial and portfolio metrics and summary followed by horizontal mechanism',async({page})=>{
+  await page.goto('/news/debt/');
+  await page.locator('#demo-login-btn').click();
+  const detail=page.locator('.news-detail-page');
+  const hero=detail.locator('.news-overview-grid .news-detail-hero');
+  const facts=detail.locator('.news-overview-grid .news-overview-facts');
+  await expect(hero.getByRole('heading',{name:'Что важно'})).toBeVisible();
+  const metrics=detail.locator('.news-overview-grid .news-metrics');
+  await expect(metrics.locator(':scope > div')).toHaveCount(3);
+  expect(await metrics.evaluate(el=>el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(await facts.evaluate(el=>el.getBoundingClientRect().bottom)-1);
+  await expect(facts).toBeVisible();
+  const a=await hero.boundingBox(),b=await facts.boundingBox();
+  expect(b!.x).toBeGreaterThan(a!.x);
+  const chain=detail.getByRole('group',{name:'Механизм влияния новости'});
+  await expect(chain.locator('.news-graph-node')).toHaveCount(5);
+  await expect(chain).toContainText('Риск сокращения дивидендов');
+  const nodes=await chain.locator(':scope > .news-graph-node').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().left));
+  expect(nodes[2]).toBeGreaterThan(nodes[0]);
+  await expect(detail.getByRole('heading',{name:'Итог новости'})).toBeVisible();
+  const summary=await detail.locator('.news-detail-columns').boundingBox(),graph=await chain.boundingBox();
+  expect(graph!.y).toBeGreaterThanOrEqual(summary!.y+summary!.height);
+  await detail.getByRole('button',{name:'Источники'}).click();
+  const dialog=page.getByRole('dialog',{name:'Источники'});
+  await expect(dialog).toContainText('Первичный документ не подключён');
+  await dialog.getByRole('button',{name:'Закрыть'}).click();
+  await page.setViewportSize({width:375,height:812});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  await page.goto('/feed/events/svtx-rumor/');
+  await expect(detail.locator('.news-source-badge')).toHaveText('Слух');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});

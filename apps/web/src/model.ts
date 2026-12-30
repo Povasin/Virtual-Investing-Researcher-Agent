@@ -1,5 +1,5 @@
 export interface Asset { name:string; ticker:string; kind:string; initials:string; style:string; price:number; returns:number[]; history:number[]; stats:string[][]; notes:string[]; events:string[][] }
-export interface PortfolioMode { name:string; cash:number; amounts:Record<string,number> }
+export interface PortfolioMode { name:string; cash:number; amounts:Record<string,number>; goals?:Partial<Record<string,string>> }
 export interface Horizon { days:number; label:string; term:string }
 export type Decision = 'confirm' | 'reject';
 export type AssetTab = 'history' | 'scenarios' | 'book';
@@ -34,8 +34,8 @@ export const assets: Record<string, Asset> = {
     events:[["Доступны параметры учебного выпуска","Прямая связь","Стакан для этого снимка недоступен.","Карточка сохраняет параметры инструмента и условные сценарии. Снимок заявок отсутствует в учебном наборе."]]}
 };
 export const modes: Record<string, PortfolioMode> = {
-  review:{ name:"Проверка портфеля", cash:0, amounts:{ A:30000,B:22000,O1:25000,O2:23000 } },
-  topup:{ name:"Пополнение портфеля", cash:10000, amounts:{ A:30000,B:22000,O1:21000,O2:17000 } }
+  review:{ name:"Проверка портфеля", cash:0, amounts:{ A:30000,B:22000,O1:25000,O2:23000 }, goals:{B:"Дивиденды",O1:"Сохранение капитала",O2:"Сохранение капитала"} },
+  topup:{ name:"Пополнение портфеля", cash:10000, amounts:{ A:30000,B:22000,O1:21000,O2:17000 }, goals:{B:"Дивиденды",O1:"Сохранение капитала",O2:"Сохранение капитала"} }
 };
 
 export const horizons: Record<string, Horizon> = {
@@ -64,6 +64,10 @@ export function scenarioRate(item:Asset,index:number,period:Horizon=month) {
 
 export function scenarioChange(amount:number,item:Asset,index:number,period:Horizon=month) {
   return sizes(amount*scenarioRate(item,index,period)/100);
+}
+
+export function projectedAmounts(amounts:Record<string,number>,period:Horizon,index=1):Record<string,number> {
+  return Object.fromEntries(Object.entries(amounts).map(([key,amount])=>[key,sizes(amount+scenarioChange(amount,assets[key],index,period))]));
 }
 
 export const stockLimit = 70;
@@ -145,7 +149,9 @@ const validReport=(id:string,mode:string,risk:boolean)=>
 export function routePath(route:Route):string {
   let path:string;
   switch(route.page){
+    case 'account': path='/account/';break;
     case 'asset': path=`/instruments/${instrumentSlugs[route.key!]}/`;break;
+    case 'asset-goal': path=`/instruments/${instrumentSlugs[route.key!]}/goal/`;break;
     case 'asset-risk': path=`/instruments/${instrumentSlugs[route.key!]}/risk/`;break;
     case 'report': path=`/reports/${route.optionId}/`;break;
     case 'news': path=`/news/${route.newsId}/`;break;
@@ -154,11 +160,12 @@ export function routePath(route:Route):string {
     default: path=`/${route.page}/`;
   }
   const query=new URLSearchParams();
-  if(['portfolio','asset','asset-risk','compare','report','news'].includes(route.page)){
+  if(route.page==='account'&&route.key)query.set('section',route.key);
+  if(['account','portfolio','asset','asset-risk','asset-goal','compare','report','news'].includes(route.page)){
     if(route.mode==='review')query.set('mode','review');
     if(route.days&&route.days!=='21'&&Object.hasOwn(horizons,route.days))query.set('days',route.days);
   }
-  if(route.page==='asset'&&route.tab&&route.tab!=='history')query.set('tab',route.tab);
+  if((route.page==='asset'||route.page==='asset-goal')&&route.tab&&route.tab!=='history')query.set('tab',route.tab);
   if((route.page==='compare'||route.page==='report')&&route.reduceRisk)query.set('purpose','risk');
   return path+(query.size?'?'+query.toString():'');
 }
@@ -173,6 +180,7 @@ export function parseRoute(url:string):Route {
   const reduceRisk=query.get('purpose')==='risk';
   const requestedTab=query.get('tab');
   const tab:AssetTab=requestedTab==='scenarios'||requestedTab==='book'?requestedTab:'history';
+  if(path==='/account')return {page:'account',key:query.get('section')||undefined,mode,days};
   if(path===''||path==='/portfolio')return {page:'portfolio',mode,days};
   if(path==='/compare')return {page:'compare',mode,days,reduceRisk};
   if(path==='/assistant'||path==='/lab'||path==='/feed')return {page:path.slice(1) as 'assistant'|'lab'|'feed'};
@@ -180,6 +188,11 @@ export function parseRoute(url:string):Route {
   if(event){const id=(Object.keys(feedEventSlugs) as FeedEventId[]).find(key=>feedEventSlugs[key]===event[1]);if(id){const route=feedEventRoute(id);return route.page==='news'?{...route,mode,days}:route;}}
   const news=path.match(/^\/news\/([a-z-]+)$/);
   if(news&&newsIds.includes(news[1] as NewsId))return {page:'news',newsId:news[1] as NewsId,mode,days};
+  const instrumentGoal=path.match(/^\/instruments\/([a-z0-9-]+)\/goal$/);
+  if(instrumentGoal){
+    const key=Object.keys(instrumentSlugs).find(k=>instrumentSlugs[k]===instrumentGoal[1]);
+    if(key)return {page:'asset-goal',key,mode,days,tab};
+  }
   const instrumentRisk=path.match(/^\/instruments\/([a-z0-9-]+)\/risk$/);
   if(instrumentRisk){
     const key=Object.keys(instrumentSlugs).find(k=>instrumentSlugs[k]===instrumentRisk[1]);
@@ -211,13 +224,14 @@ export function parseLegacyRoute(hash:string):Route {
 }
 
 // Every known route has a static entry point, including on GitHub Pages.
-export const staticRoutePaths=['/portfolio/','/compare/','/assistant/','/lab/','/feed/',
+export const staticRoutePaths=['/account/','/portfolio/','/compare/','/assistant/','/lab/','/feed/',
   ...Object.values(instrumentSlugs).map(slug=>`/instruments/${slug}/`),
   ...Object.values(instrumentSlugs).map(slug=>`/instruments/${slug}/risk/`),
+  ...Object.values(instrumentSlugs).map(slug=>`/instruments/${slug}/goal/`),
   ...reportOptions.map(id=>`/reports/${id}/`),...newsIds.map(id=>`/news/${id}/`),...Object.values(feedEventSlugs).map(slug=>`/feed/events/${slug}/`)];
 
 
 export type Calculation=ReturnType<typeof calculate>;
 export type Option=ReturnType<typeof choices>["sorted"][number];
 export interface ViewState { mode:string; horizon:Horizon; tab:AssetTab; newsFilter:NewsFilter }
-export interface Route {page:"portfolio"|"asset"|"asset-risk"|"compare"|"report"|"assistant"|"lab"|"feed"|"news"|"feed-event"|"not-found";key?:string;mode?:string;days?:string;tab?:AssetTab;optionId?:string;reduceRisk?:boolean;newsId?:NewsId;feedEventId?:FeedEventId}
+export interface Route {page:"account"|"portfolio"|"asset"|"asset-risk"|"asset-goal"|"compare"|"report"|"assistant"|"lab"|"feed"|"news"|"feed-event"|"not-found";key?:string;mode?:string;days?:string;tab?:AssetTab;optionId?:string;reduceRisk?:boolean;newsId?:NewsId;feedEventId?:FeedEventId}

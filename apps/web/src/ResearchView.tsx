@@ -11,7 +11,6 @@ function FeedRules({rules}:{rules:string[]}) {
   const dialogRef=useRef<HTMLDialogElement>(null);
   const [dialogOpen,setDialogOpen]=useState(false);
   const ruleItems=()=>rules.length?rules.map((rule,index)=><div className="feed-rule-item" role="listitem" key={rule}>
-    <span className="feed-rule-symbol" aria-hidden="true"><span className="feed-rule-check">✓</span></span>
     <span className="feed-rule-text">{rule}</span>
     <button type="button" data-remove-rule={index} aria-label={`Удалить правило: ${rule}`}>×</button>
   </div>):<p className="feed-empty">Нет активных правил.</p>;

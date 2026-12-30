@@ -1,10 +1,11 @@
-import { series,money,percent,sizes } from './model';
+import { series,money,percent } from './model';
 import archive from '../../../data/educational/portfolio-archive.json';
+import type {AssetTimeline} from './assetHistory';
 
 const tradingDates=Object.keys(archive.topup.closes).sort();
 const dateFormatter=new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',timeZone:'UTC'});
 const fullDateFormatter=new Intl.DateTimeFormat('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
-export interface ChartOptions {kind:'portfolio'|'history'|'asset';values:number[];price:number;days:number;riskRate?:number}
+export interface ChartOptions {kind:'portfolio'|'history'|'asset';values:number[];price:number;days:number;timeline?:AssetTimeline}
 export interface ChartPoint { x:number;y:number;value:number;label:string }
 
 type PlotCoordinate={x:number;y:number;value:number};
@@ -88,10 +89,9 @@ export function drawChart(canvas:HTMLCanvasElement,options:ChartOptions,hidden=n
     const endChange=portfolio?delta:options.price*delta/100;
     return Array.from({length:options.days+1},(_,day)=>options.price+endChange*day/options.days);
   });
-  const riskRate=history?options.riskRate:undefined;
-  const lastPrice=options.values.at(-1)!;
-  const riskPrice=riskRate===undefined?undefined:sizes(lastPrice*(1+riskRate/100));
-  const numbers=[...lines.flat(),...(riskPrice===undefined?[]:[riskPrice])];
+  const timeline=history?options.timeline:undefined;
+  const forecasts=timeline?.forecasts??[];
+  const numbers=[...lines.flat(),...forecasts.map(point=>point.value)];
   const min=Math.min(...numbers),max=Math.max(...numbers);
   const targetStep=(max-min)/4||1;
   const unit=10**Math.floor(Math.log10(targetStep));
@@ -101,13 +101,13 @@ export function drawChart(canvas:HTMLCanvasElement,options:ChartOptions,hidden=n
   context.font="12px "+getComputedStyle(canvas).fontFamily;
   const labelWidth=Math.max(...Array.from({length:ceilTick-floorTick+1},(_,i)=>context.measureText(money((floorTick+i)*step)).width));
   const left=portfolio?67:Math.ceil(labelWidth)+12,right=history?18:12,top=history?36:12,bottom=25;
-  const fullPlotWidth=Math.max(1,width-left-right);
-  const forecastWidth=riskPrice===undefined?0:Math.min(fullPlotWidth*.42,Math.max(108,fullPlotWidth*.28));
-  const plotWidth=fullPlotWidth-forecastWidth,plotHeight=height-top-bottom;
-  if(riskPrice!==undefined){
-    context.fillStyle='#fff7f8';context.fillRect(left+plotWidth,top,forecastWidth,plotHeight);
-  }
-  const x=(i:number,count:number)=>left+i*plotWidth/(count-1);
+  const plotWidth=Math.max(1,width-left-right),plotHeight=height-top-bottom;
+  const dates=history?(timeline?.prices.map(point=>point.date)??tradingDates.slice(-options.values.length)):[];
+  const axisDates=[...new Set([...dates,...forecasts.map(point=>point.target)])].sort();
+  const firstTime=Date.parse(axisDates[0]??''),lastTime=Date.parse(axisDates.at(-1)??'');
+  const fractionAt=(date:string)=>(Date.parse(date)-firstTime)/Math.max(1,lastTime-firstTime);
+  const xDate=(date:string)=>left+fractionAt(date)*plotWidth;
+  const x=(i:number,count:number)=>timeline?xDate(dates[i]):left+i*plotWidth/Math.max(1,count-1);
   const y=(value:number)=>top+(ceilTick-value/step)*plotHeight/(ceilTick-floorTick);
   context.textAlign="right";
   context.textBaseline="middle";
@@ -122,12 +122,24 @@ export function drawChart(canvas:HTMLCanvasElement,options:ChartOptions,hidden=n
     context.fillText(axisLabel,left-8,ordinate);
   }
   const axisDays:Record<number,number[]>={1:[0,1],7:[0,3,7],21:[0,7,14,21],63:[0,21,42,63],126:[0,42,84,126]};
-  const dates=history?tradingDates.slice(-options.values.length):[];
-  const tickCount=Math.min(dates.length,Math.max(2,Math.min(5,Math.floor(plotWidth/75)+1)));
-  const historyLabels:[number,string][]=Array.from({length:tickCount},(_,i)=>{
-    const index=Math.round(i*(dates.length-1)/Math.max(1,tickCount-1));
-    return [index/Math.max(1,dates.length-1),dateFormatter.format(new Date(dates[index]))];
+  const tickCount=Math.min(axisDates.length,Math.max(2,Math.min(timeline?6:5,Math.floor(plotWidth/75)+1)));
+  const tickDates=Array.from({length:tickCount},(_,i)=>{
+    const index=Math.round(i*(axisDates.length-1)/Math.max(1,tickCount-1));
+    return axisDates[index];
   });
+  const lastObserved=dates.at(-1);
+  if(forecasts.length&&lastObserved&&!tickDates.includes(lastObserved)&&tickDates.length>2){
+    // Keep the latest observed date readable between the history and future targets.
+    const position=fractionAt(lastObserved)*plotWidth;
+    if(position>46&&plotWidth-position>46){
+      const nearest=tickDates.slice(1,-1).reduce((a,b)=>Math.abs(xDate(a)-xDate(lastObserved))<Math.abs(xDate(b)-xDate(lastObserved))?a:b);
+      tickDates[tickDates.indexOf(nearest)]=lastObserved;
+      tickDates.sort();
+    }
+  }
+  const historyLabels:[number,string][]=tickDates.map(date=>[
+    timeline?fractionAt(date):axisDates.indexOf(date)/Math.max(1,axisDates.length-1),dateFormatter.format(new Date(date))
+  ]);
   const labels:[number,string][]=history?historyLabels:(axisDays[options.days]??[0,options.days]).map(day=>[
     day/options.days,day===0?"Сегодня":width<380&&day!==options.days?String(day):`${day}-й день`
   ]);
@@ -137,6 +149,13 @@ export function drawChart(canvas:HTMLCanvasElement,options:ChartOptions,hidden=n
     context.fillText(label,left+fraction*plotWidth,height-9);
   });
   const points:ChartPoint[]=[];
+  if(forecasts.length){
+    const coords=forecasts.map(point=>({x:xDate(point.target),y:y(point.value),value:point.value}));
+    context.beginPath();context.strokeStyle='#ad3651';context.lineWidth=2;context.lineCap='round';context.lineJoin='round';
+    context.setLineDash([6,5]);
+    traceSmoothLine(context,coords);context.stroke();context.setLineDash([]);
+    points.push(...coords.map((point,i)=>({...point,label:'P10 '+fullDateFormatter.format(new Date(forecasts[i].target))+' · расчёт '+fullDateFormatter.format(new Date(forecasts[i].issued))+' · '+percent(forecasts[i].rate,true)})));
+  }
   lines.forEach((values,index)=>{
     if(hidden.has(index)) return;
     const style=history?{color:"#222a37",dash:[]}:series[index];
@@ -150,12 +169,13 @@ export function drawChart(canvas:HTMLCanvasElement,options:ChartOptions,hidden=n
     if(history){
       context.font="600 11px "+getComputedStyle(canvas).fontFamily;
       const badgeWidth=Math.max(...values.map(value=>context.measureText(money(value)).width))+16;
-      const marks=Math.min(coordinates.length,7,Math.max(2,Math.floor(plotWidth/(badgeWidth+10))+1));
+      const actualWidth=Math.max(1,end.x-coordinates[0].x);
+      const marks=Math.min(coordinates.length,7,Math.max(2,Math.floor(actualWidth/(badgeWidth+10))+1));
       const selected=new Set(Array.from({length:marks},(_,i)=>Math.round(i*(coordinates.length-1)/Math.max(1,marks-1))));
       coordinates.forEach((p,i)=>{
         if(!selected.has(i))return;
         const label=money(p.value),w=context.measureText(label).width+14;
-        const bx=Math.max(left-4,Math.min(p.x-w/2,riskPrice===undefined?width-w-2:left+plotWidth-w+4));
+        const bx=Math.max(left-4,Math.min(p.x-w/2,width-w-2));
         const nearby=coordinates.filter(q=>q.x>=bx-6&&q.x<=bx+w+6);
         const by=Math.min(p.y,...nearby.map(q=>q.y))-30;
         context.beginPath();context.roundRect(bx,by,w,20,5);context.fillStyle=i===coordinates.length-1?"#ffdd2d":"#f4f4f5";context.fill();
@@ -166,25 +186,17 @@ export function drawChart(canvas:HTMLCanvasElement,options:ChartOptions,hidden=n
     }else{
       context.beginPath();context.arc(end.x,end.y,3.6,0,Math.PI*2);context.fillStyle=style.color;context.fill();
     }
-    points.push(...coordinates.map((p,i)=>({...p,label:history?fullDateFormatter.format(new Date(dates[i])):"name" in style?style.name:"Цена"})));
+    points.push(...coordinates.map((p,i)=>({...p,label:history?(timeline?'Цена · ':'')+fullDateFormatter.format(new Date(dates[i])):"name" in style?style.name:"Цена"})));
   });
-  if(riskPrice!==undefined&&riskRate!==undefined){
-    const startX=left+plotWidth,startY=y(lastPrice),endX=width-right-5,endY=y(riskPrice);
+  if(forecasts.length){
+    const last=forecasts.at(-1)!,endX=xDate(last.target),endY=y(last.value);
     const font=getComputedStyle(canvas).fontFamily;
-    context.strokeStyle='#e3b4be';context.lineWidth=1;context.setLineDash([3,5]);
-    context.beginPath();context.moveTo(startX,top);context.lineTo(startX,height-bottom);context.stroke();
-    context.strokeStyle='#ad3651';context.lineWidth=2;context.setLineDash([6,5]);
-    context.beginPath();context.moveTo(startX,startY);context.lineTo(endX,endY);context.stroke();context.setLineDash([]);
     context.fillStyle='#ad3651';context.beginPath();context.arc(endX,endY,4.2,0,Math.PI*2);context.fill();
     context.font=`600 11px ${font}`;context.textAlign='center';context.textBaseline='middle';
-    context.fillStyle='#a34356';context.fillText('Сценарий P10',startX+forecastWidth/2,top-12,forecastWidth-8);
-    const label='P10 '+percent(riskRate,true),target=money(riskPrice);
-    const w=Math.min(forecastWidth-5,Math.max(context.measureText(label).width,context.measureText(target).width)+18);
-    const bx=width-right-w,by=Math.max(top+4,endY-48);
-    context.beginPath();context.roundRect(bx,by,w,38,5);context.fillStyle='#f8e2e7';context.fill();
-    context.fillStyle='#982e47';context.fillText(label,bx+w/2,by+11,w-8);context.fillText(target,bx+w/2,by+27,w-8);
-    context.font=`12px ${font}`;context.fillStyle='#596271';context.textAlign='right';context.fillText('+21 торг. д.',width-right,height-9,forecastWidth-6);
-    points.push({x:endX,y:endY,value:riskPrice,label:'P10 · 21 торговый день · '+percent(riskRate,true)});
+    const label='P10 '+money(last.value),w=context.measureText(label).width+14;
+    const bx=Math.max(left-4,Math.min(endX-w/2,width-w-2)),by=Math.max(2,endY-29);
+    context.beginPath();context.roundRect(bx,by,w,20,5);context.fillStyle='#f8e2e7';context.fill();
+    context.fillStyle='#982e47';context.fillText(label,bx+w/2,by+10);
   }
   return points;
 }

@@ -9,6 +9,7 @@ const icons = {
   book:<><path d="M5 5h14a2 2 0 0 1 2 2v2H3V7a2 2 0 0 1 2-2zm-2 6h18v3H3zm0 5h18v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></>,
   arrow:<><path d="m8 4 8 8-8 8-1.5-1.5L13 12 6.5 5.5z"/></>,
   plus:<><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></>,
+  edit:<><path d="m14.7 5.3 4 4L9 19l-4.9.9L5 15zM16.1 3.9l1.2-1.2a1.8 1.8 0 0 1 2.5 0l1.5 1.5a1.8 1.8 0 0 1 0 2.5l-1.2 1.2z"/></>,
   warning:<><path fillRule="evenodd" d="M10.7 4.8a1.5 1.5 0 0 1 2.6 0l7.8 13.5a1.5 1.5 0 0 1-1.3 2.2H4.2a1.5 1.5 0 0 1-1.3-2.2zM11 9v5h2V9zm0 7v2h2v-2z"/></>,
   down:<><path d="M5 5h2.7l9.8 9.8V9H20v11H9v-2.5h6.8L5 6.7z"/></>,
   calendar:<><path d="M6 3h2v2h8V3h2v2h1a2 2 0 0 1 2 2v3H3V7a2 2 0 0 1 2-2h1V3zM3 12h18v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7z"/></>,

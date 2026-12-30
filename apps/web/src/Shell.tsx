@@ -1,14 +1,16 @@
+import {calculate,month} from './model';
+import {loadPositionGoals,formatGoalStatus} from './positionGoals';
 import {useEffect,useRef,useState,type FormEvent,type RefObject} from 'react';
 import {css,icon,symbol} from './ui';
 import {appHref} from './navigation';
 import {type FeedDateRange} from './researchData';
+import {AccountMenu,type Prefs} from './Account';
+import type {ViewState} from './model';
 import {FeedCalendar} from './FeedCalendar';
 import {assets,horizons,type Horizon,type PortfolioMode,type Route} from './model';
 export interface SessionUser {name:string;identity:string;goal?:string}
-interface User extends SessionUser {password:string}
-const demoUser:User={name:'Андрей',identity:'investor@tbank.ru',password:'vira2026',goal:'Дивиденды'};
-const usersKey='vira_users_v1',sessionKey='vira_session_v1';
-function loadUsers():User[]{try{const raw=JSON.parse(localStorage.getItem(usersKey)||'[]');const list:User[]=Array.isArray(raw)?raw.filter(u=>u&&typeof u.identity==='string'&&typeof u.password==='string'&&typeof u.name==='string'):[];if(!list.some(u=>u.identity.toLowerCase()===demoUser.identity))list.unshift(demoUser);return list;}catch{return [demoUser];}}
+import {demoUser,loadUsers,matches,credentials,usersKey} from './localUsers';
+const sessionKey='vira_session_v1';
 export function getSessionUser():SessionUser|null{try{const user=JSON.parse(sessionStorage.getItem(sessionKey)||localStorage.getItem(sessionKey)||'null');return user&&typeof user.name==='string'&&typeof user.identity==='string'?user:null;}catch{return null;}}
 export function saveSession(user:SessionUser|null){try{if(user){const value=JSON.stringify({name:user.name,identity:user.identity,goal:user.goal||'Дивиденды'});sessionStorage.setItem(sessionKey,value);localStorage.setItem(sessionKey,value);}else{sessionStorage.removeItem(sessionKey);localStorage.removeItem(sessionKey);}}catch{}}
 function BrandMark(){
@@ -29,13 +31,13 @@ function Password({id,name,placeholder,autocomplete,label='Пароль'}:{id:st
 export function AuthGate({onLogin}:{onLogin:(user:SessionUser)=>void}){
  const [mode,setMode]=useState<'login'|'register'>('login'),[error,setError]=useState(''),[recoveryNotice,setRecoveryNotice]=useState(false);
  const switchMode=(value:'login'|'register')=>{setMode(value);setError('');setRecoveryNotice(false);};
- const submit=(event:FormEvent<HTMLFormElement>)=>{
+ const submit=async(event:FormEvent<HTMLFormElement>)=>{
   event.preventDefault();setError('');setRecoveryNotice(false);
   const data=new FormData(event.currentTarget),identity=String(data.get('identity')||'').trim(),password=String(data.get('password')||''),name=String(data.get('name')||'').trim(),users=loadUsers();
   if(mode==='login'){
    if(!identity||!password){setError('Введите e-mail и пароль.');return;}
    const found=users.find(u=>u.identity.toLowerCase()===identity.toLowerCase());
-   if(!found||found.password!==password){setError('Неверный e-mail или пароль. Попробуйте снова или используйте демо-вход.');return;}
+   if(!found||!await matches(found,password).catch(()=>false)){setError('Неверный e-mail или пароль. Попробуйте снова или используйте демо-вход.');return;}
    onLogin(found);return;
   }
   if(!name){setError('Укажите ваше имя.');return;}
@@ -43,7 +45,11 @@ export function AuthGate({onLogin}:{onLogin:(user:SessionUser)=>void}){
   if(password.length<6){setError('Пароль должен содержать не менее 6 символов.');return;}
   if(password!==data.get('passwordConfirm')){setError('Пароли не совпадают.');return;}
   if(users.some(u=>u.identity.toLowerCase()===identity.toLowerCase())){setError('Аккаунт с таким e-mail уже существует.');return;}
-  const user={name,identity,password};try{localStorage.setItem(usersKey,JSON.stringify([...users,user]));}catch{}onLogin(user);
+  try{
+   const user={name,identity,...await credentials(password)};
+   localStorage.setItem(usersKey,JSON.stringify([...users,user]));
+   onLogin({name,identity});
+  }catch{setError('Не удалось создать аккаунт. Проверьте доступ к хранилищу и защищённое соединение.')}
  };
  return <main id="auth-gate" className="auth-gate" aria-labelledby="auth-title">
   <div className="auth-shell">
@@ -90,10 +96,23 @@ export function AuthGate({onLogin}:{onLogin:(user:SessionUser)=>void}){
   </div>
  </main>;
 }
-function Notifications({portfolio}:{portfolio:PortfolioMode}) {
+function Notifications({portfolio,prefs,identity}:{portfolio:PortfolioMode;prefs:Prefs;identity:string}) {
  const [open,setOpen]=useState(false),[read,setRead]=useState<string[]>([]);
  const panel=useRef<HTMLDivElement>(null),trigger=useRef<HTMLButtonElement>(null);
- const items=[{key:'A',title:'СеверТех: стоимость долга',body:'Новые условия финансирования могут увеличить расходы.',date:'10 нояб.'},{key:'O2',title:'Энергия: нет стакана',body:'Снимок заявок недоступен.',date:'1 нояб.'}].filter(item=>portfolio.amounts[item.key]>0);
+ const items=[{key:'A',title:'СеверТех: стоимость долга',body:'Новые условия финансирования могут увеличить расходы.',date:'10 нояб.'},{key:'O2',title:'Энергия: нет стакана',body:'Снимок заявок недоступен.',date:'1 нояб.'}].filter(item=>portfolio.amounts[item.key]>0&&(item.key==='A'?prefs.news:prefs.data));
+ if(prefs.alerts){
+  const r=calculate(portfolio.amounts,portfolio.cash,month);
+  for(const [id,title,hit] of [['loss','Риск за месяц',r.monthLoss/r.total*100>=prefs.loss],['single','Доля одной бумаги',r.share>=prefs.single],['stocks','Доля акций',r.stockShare>=prefs.stocks]] as const)
+   if(hit)items.push({key:'limit-'+id,title,body:'Достигнут личный лимит',date:''});
+ }
+ if(prefs.goals){
+  const goals=loadPositionGoals(localStorage,identity,portfolio.goals??{},Object.keys(assets));
+  for(const [id,goal] of Object.entries(goals)){
+   if(!goal||!portfolio.amounts[id])continue;
+   const status=formatGoalStatus(goal,assets[id].price);
+   if(status.tone==='warn'||status.tone==='bad')items.push({key:'goal-'+id,title:assets[id].name+' · '+goal.title,body:status.label,date:''});
+  }
+ }
  const unread=items.filter(item=>!read.includes(item.key)).length;
  useEffect(()=>{
   if(!open)return;
@@ -102,7 +121,7 @@ function Notifications({portfolio}:{portfolio:PortfolioMode}) {
  },[open]);
  return <div className="workspace-notifications" ref={panel} onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false);}} onKeyDown={event=>{if(event.key==='Escape'){setOpen(false);trigger.current?.focus();}}}>
   <button type="button" className="notification-bell" ref={trigger} aria-label={'Уведомления, непрочитанных: '+unread} aria-expanded={open} aria-controls="notification-popover" onClick={()=>setOpen(value=>!value)}><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="currentColor"><path d="M12 2a2 2 0 0 0-2 2v.6A7 7 0 0 0 5 11v3.4l-2 2.8a1 1 0 0 0 .8 1.6h16.4a1 1 0 0 0 .8-1.6l-2-2.8V11a7 7 0 0 0-5-6.4V4a2 2 0 0 0-2-2Zm-3 18a3 3 0 0 0 6 0H9Z"/></svg>{unread>0&&<span className="notification-count" aria-hidden="true">{unread}</span>}</button>
-  {open&&<section className="notification-popover" id="notification-popover" aria-label="Уведомления"><div className="notification-heading"><h2>Уведомления</h2>{unread>0&&<button type="button" onClick={()=>setRead(items.map(item=>item.key))}>Прочитать все</button>}</div><div className="notification-items">{items.length?items.map(item=><a key={item.key} className={'notification-item'+(!read.includes(item.key)?' unread':'')} href={appHref({page:'asset',key:item.key})} onClick={()=>{setRead(old=>old.includes(item.key)?old:[...old,item.key]);setOpen(false);}}><span className="notification-dot" aria-hidden="true"/><span><strong>{item.title}</strong><small>{item.body}</small><small className="notification-date">{item.date}</small></span></a>):<p>Новых уведомлений нет.</p>}</div><a className="notification-all" href={appHref({page:'feed'})} onClick={()=>setOpen(false)}>Все события {icon('arrow')}</a></section>}
+  {open&&<section className="notification-popover" id="notification-popover" aria-label="Уведомления"><div className="notification-heading"><h2>Уведомления</h2>{unread>0&&<button type="button" onClick={()=>setRead(items.map(item=>item.key))}>Прочитать все</button>}</div><div className="notification-items">{items.length?items.map(item=><a key={item.key} className={'notification-item'+(!read.includes(item.key)?' unread':'')} href={appHref(item.key.startsWith('limit-')?{page:'account',key:'limits'}:item.key.startsWith('goal-')?{page:'asset-goal',key:item.key.slice(5)}:{page:'asset',key:item.key})} onClick={()=>{setRead(old=>old.includes(item.key)?old:[...old,item.key]);setOpen(false);}}><span className="notification-dot" aria-hidden="true"/><span><strong>{item.title}</strong><small>{item.body}</small><small className="notification-date">{item.date}</small></span></a>):<p>Новых уведомлений нет.</p>}</div><a className="notification-all" href={appHref({page:'feed'})} onClick={()=>setOpen(false)}>Все события {icon('arrow')}</a></section>}
  </div>;
 }
 function HeaderSearch(){
@@ -120,7 +139,7 @@ function HeaderSearch(){
   {open&&<div className="workspace-search-popover"><div id="workspace-search-results" role="listbox" aria-label="Результаты поиска">{results.map((item,index)=><a key={item.id} id={'workspace-search-result-'+index} role="option" aria-selected={active===index} ref={element=>{links.current[index]=element;}} href={appHref(item.route)} className="workspace-search-result" onClick={()=>{setQuery('');close();}}><span className="workspace-search-mark">{item.mark}</span><span className="workspace-search-copy"><strong>{item.label}</strong><small>{item.description}</small></span>{icon('arrow')}</a>)}</div>{!results.length&&<p role="status">Ничего не найдено</p>}</div>}
  </div>;
 }
-export function Header({nav,user,onLogout,portfolio,portfolioPeriod,onPeriodChange,feedDateRange,onFeedDateChange,portfolioBack,feedBack,assetBack,returnLink}:{returnLink?:{href:string;label:string};nav:string;user:SessionUser;onLogout:()=>void;portfolio:PortfolioMode;portfolioPeriod?:Horizon;portfolioBack?:string;feedBack?:string;assetBack?:string;onPeriodChange:(period:Horizon)=>void;feedDateRange:FeedDateRange;onFeedDateChange:(range:FeedDateRange)=>void}){
+export function Header({prefs,view,nav,user,onLogout,portfolio,portfolioPeriod,onPeriodChange,feedDateRange,onFeedDateChange,portfolioBack,feedBack,assetBack,compareBack,returnLink}:{prefs:Prefs;view:ViewState;returnLink?:{href:string;label:string};nav:string;user:SessionUser;onLogout:()=>void;portfolio:PortfolioMode;portfolioPeriod?:Horizon;portfolioBack?:string;compareBack?:string;feedBack?:string;assetBack?:string;onPeriodChange:(period:Horizon)=>void;feedDateRange:FeedDateRange;onFeedDateChange:(range:FeedDateRange)=>void}){
  const [scrolled,setScrolled]=useState(()=>window.scrollY>8);
  useEffect(()=>{const update=()=>setScrolled(window.scrollY>8);update();window.addEventListener('scroll',update,{passive:true});return()=>window.removeEventListener('scroll',update);},[]);
  const sections=[['portfolio','Портфель','chart'],['assistant','Помощник','branches'],['lab','Лаборатория','book'],['feed','Лента событий','source']] as const;
@@ -129,8 +148,8 @@ export function Header({nav,user,onLogout,portfolio,portfolioPeriod,onPeriodChan
   <nav className="workspace-nav" aria-label="Разделы VIRA">{sections.map(([value,label,glyph])=><a key={value} href={appHref({page:value})} data-nav={value} aria-current={nav===value?'page':undefined} title={label}>{icon(glyph)}<span>{label}</span></a>)}</nav>
   <button id="logout-btn" type="button" className="workspace-logout" onClick={onLogout}><span aria-hidden="true">↪</span><span>Выйти</span></button>
  </aside><header className={"workspace-topbar"+(scrolled?" is-scrolled":"")} id="app-header">
-  <div className="workspace-section-name">{portfolioPeriod?<div id="horizon-overview" className="segmented horizon-picker workspace-horizon-picker" role="group" aria-label="Горизонт прогноза">{Object.values(horizons).map(period=><button type="button" key={period.days} data-horizon={period.days} title={period.term} aria-pressed={period.days===portfolioPeriod.days} onClick={()=>onPeriodChange(period)}>{period.label}</button>)}</div>:returnLink?<a className="workspace-portfolio-back" href={returnLink.href} data-workspace-return=""><span aria-hidden="true">‹</span> {returnLink.label}</a>:assetBack?<a className="workspace-portfolio-back" href={assetBack}><span aria-hidden="true">‹</span> К карточке бумаги</a>:portfolioBack?<a className="workspace-portfolio-back" href={portfolioBack}><span aria-hidden="true">‹</span> К портфелю</a>:feedBack?<a className="workspace-portfolio-back" href={feedBack}><span aria-hidden="true">‹</span> К ленте событий</a>:nav==='feed'?<FeedCalendar range={feedDateRange} onChange={onFeedDateChange}/>:sections.find(([key])=>key===nav)?.[1]}</div>
-  <div className="workspace-actions"><HeaderSearch/><Notifications portfolio={portfolio}/><div className="workspace-account" aria-label={user.name} title={user.name}><span className="workspace-avatar" aria-hidden="true">{user.name.trim().charAt(0).toUpperCase()||'V'}</span></div></div>
+  <div className="workspace-section-name">{portfolioPeriod?<div id="horizon-overview" className="segmented horizon-picker workspace-horizon-picker" role="group" aria-label="Горизонт прогноза">{Object.values(horizons).map(period=><button type="button" key={period.days} data-horizon={period.days} title={period.term} aria-pressed={period.days===portfolioPeriod.days} onClick={()=>onPeriodChange(period)}>{period.label}</button>)}</div>:returnLink?<a className="workspace-portfolio-back" href={returnLink.href} data-workspace-return=""><span aria-hidden="true">‹</span> {returnLink.label}</a>:compareBack?<a className="workspace-portfolio-back" href={compareBack}><span aria-hidden="true">‹</span> Все варианты</a>:assetBack?<a className="workspace-portfolio-back" href={assetBack}><span aria-hidden="true">‹</span> К карточке бумаги</a>:portfolioBack?<a className="workspace-portfolio-back" href={portfolioBack}><span aria-hidden="true">‹</span> К портфелю</a>:feedBack?<a className="workspace-portfolio-back" href={feedBack}><span aria-hidden="true">‹</span> К ленте событий</a>:nav==='feed'?<FeedCalendar range={feedDateRange} onChange={onFeedDateChange}/>:sections.find(([key])=>key===nav)?.[1]}</div>
+  <div className="workspace-actions"><HeaderSearch/><Notifications identity={user.identity} portfolio={portfolio} prefs={prefs}/><AccountMenu user={user} prefs={prefs} view={view} logout={onLogout}/></div>
  </header></>;
 }
 export function Dialogs({mcpRef,trailerRef,videoRef,onConnect}:{mcpRef:RefObject<HTMLDialogElement|null>;trailerRef:RefObject<HTMLDialogElement|null>;videoRef:RefObject<HTMLVideoElement|null>;onConnect:(env:string)=>void}){const trailerUrl=import.meta.env.BASE_URL+'vira-trailer.mp4';return <><dialog id="mcp-dialog" aria-labelledby="mcp-dialog-title" ref={mcpRef}><h2 id="mcp-dialog-title">Подключение T-Invest MCP</h2><p className="sub">Введите токен «Только чтение» для загрузки реального или песочного счёта. Выставление ордеров и переводы недоступны.</p><form id="mcp-form" className="auth-form" style={css('margin-top:16px')} onSubmit={event=>{event.preventDefault();onConnect((event.currentTarget.querySelector('#mcp-env') as HTMLSelectElement).value);event.currentTarget.reset();mcpRef.current?.close();}}><label className="auth-field"><span>Контур</span><select id="mcp-env"><option value="sandbox">Песочница (sandbox-invest-public-api.tbank.ru)</option><option value="prod">Боевой контур (только чтение)</option></select></label><label className="auth-field"><span>Токен T-Invest (Read-Only)</span><input type="password" id="mcp-token" placeholder="t.xxxxxxxxxxxxxxxxxxxx"/></label><div style={css('display:flex; gap:10px; justify-content:flex-end; margin-top:6px;')}><button type="button" className="button secondary" id="mcp-cancel-btn" onClick={()=>mcpRef.current?.close()}>Закрыть</button><button type="submit" className="button">Подключить счёт</button></div></form></dialog>

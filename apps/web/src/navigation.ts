@@ -25,11 +25,11 @@ export function readRoute():Route {
 
 
 const returnLabels:Record<Route['page'],string>={
-  portfolio:'К портфелю',feed:'К ленте событий',asset:'К карточке бумаги',
-  'asset-risk':'К факторам риска',news:'К новости','feed-event':'К событию',
+  account:'В личный кабинет',portfolio:'К портфелю',feed:'К ленте событий',asset:'К карточке бумаги',
+  'asset-risk':'К факторам риска','asset-goal':'К разбору цели',news:'К новости','feed-event':'К событию',
   compare:'К сравнению',report:'К отчёту',assistant:'К помощнику',lab:'К лаборатории','not-found':'Назад'
 };
-export const hasDetailBack=(route:Route)=>['news','feed-event','asset','asset-risk'].includes(route.page);
+export const hasDetailBack=(route:Route)=>['account','news','feed-event','asset','asset-risk','asset-goal'].includes(route.page);
 export function getDetailBack(route:Route){
   if(!hasDetailBack(route))return undefined;
   const {viraReturnTo:href,viraReturnSteps:steps}=history.state||{};
